@@ -51,6 +51,11 @@ const menuConfig = [
             component: () => import("../views/Others/Advertisement.vue"),
           },
           {
+            name: "Create Add",
+            path: "/create-add",
+            component: () => import("../views/Others/CreateAdd.vue"),
+          },
+          {
             name: "Internship",
             path: "/internship",
             component: () => import("../views/Others/Internship.vue"),

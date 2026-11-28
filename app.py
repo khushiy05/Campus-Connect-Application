@@ -472,7 +472,12 @@ def rojgarsetu():
 
 @app.route('/advertisement.html')
 def advertisement():
-    return render_template('advertisement.html')
+    ads = []
+    try:
+        ads = fetch_campus_ads()
+    except Exception as e:
+        print("DB ERROR:", e)
+    return render_template('advertisement.html', ads=ads)
 
 
 @app.route('/contact.html')
@@ -2796,5 +2801,121 @@ def api_verify_otp():
 def forgot_password():
     return render_template('forgot-password.html')
 
+# ---- Create Add: public advertisement cards (logo, org name, description, visit link) ----
+CAMPUS_ADS_FOLDER = os.path.join(app.root_path, 'static', 'uploads', 'ads')
+ALLOWED_AD_LOGO_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+
+def allowed_ad_logo(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_AD_LOGO_EXT
+
+
+def ensure_campus_ads_table():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='CampusAds' AND xtype='U')
+            CREATE TABLE CampusAds (
+                AdId INT IDENTITY(1,1) PRIMARY KEY,
+                OrganizationName NVARCHAR(255) NOT NULL,
+                Description NVARCHAR(200) NOT NULL,
+                VisitLink NVARCHAR(500) NOT NULL,
+                LogoPath NVARCHAR(300) NULL,
+                CreatedOn DATETIME NOT NULL DEFAULT GETDATE()
+            )
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure CampusAds table exists:", e)
+
+
+ensure_campus_ads_table()
+
+
+def fetch_campus_ads():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT AdId, OrganizationName, Description, VisitLink, LogoPath "
+        "FROM CampusAds ORDER BY AdId DESC"
+    )
+    columns = [col[0] for col in cursor.description]
+    rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+    cursor.close()
+    conn.close()
+    return rows
+
+
+@app.route('/api/ads', methods=['GET'])
+def get_campus_ads():
+    try:
+        return {"success": True, "data": fetch_campus_ads()}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/ads', methods=['POST'])
+def add_campus_ad():
+    org = (request.form.get('organization_name') or '').strip()
+    desc = (request.form.get('description') or '').strip()
+    link = (request.form.get('visit_link') or '').strip()
+    logo = request.files.get('logo')
+
+    if not org or not desc or not link:
+        return {"success": False, "error": "All fields are required."}, 400
+    if not logo or not logo.filename:
+        return {"success": False, "error": "College logo is required."}, 400
+    if not allowed_ad_logo(logo.filename):
+        return {"success": False, "error": "Logo must be png, jpg, jpeg, gif or webp."}, 400
+
+    os.makedirs(CAMPUS_ADS_FOLDER, exist_ok=True)
+    filename = f"{secrets.token_hex(6)}_{secure_filename(logo.filename)}"
+    logo.save(os.path.join(CAMPUS_ADS_FOLDER, filename))
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO CampusAds (OrganizationName, Description, VisitLink, LogoPath) VALUES (?, ?, ?, ?)",
+            (org, desc, link, f"uploads/ads/{filename}")
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/ads/<int:ad_id>', methods=['DELETE'])
+def delete_campus_ad(ad_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT LogoPath FROM CampusAds WHERE AdId = ?", (ad_id,))
+        row = cursor.fetchone()
+        cursor.execute("DELETE FROM CampusAds WHERE AdId = ?", (ad_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+
+        if deleted == 0:
+            return {"success": False, "error": "Ad not found."}, 404
+
+        if row and row.LogoPath:
+            path = os.path.join(app.root_path, 'static', row.LogoPath)
+            if os.path.exists(path):
+                os.remove(path)
+
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+    
 if __name__ == '__main__':
     app.run(debug=True)
