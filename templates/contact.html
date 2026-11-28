@@ -23,16 +23,46 @@
 
     <!-- Customized Bootstrap Stylesheet -->
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+
+    <!-- Contact form (Enquiry Form look, medium size) -->
+    <style>
+        .contact-enquiry .section-label {
+            font-size: 16px;
+            letter-spacing: 4px;
+        }
+        .contact-enquiry .section-title {
+            font-size: 2.2rem;
+        }
+        .contact-enquiry .contact-card {
+            max-width: 560px;
+            margin: 0 auto;
+        }
+        .contact-enquiry .card-header h1 {
+            font-size: 2rem;
+        }
+        .contact-enquiry .form-control {
+            font-size: 15px;
+            padding: 14px 20px;
+            height: auto;
+        }
+        .contact-enquiry textarea.form-control {
+            min-height: 120px;
+            resize: vertical;
+        }
+        .contact-enquiry .btn-dark {
+            font-size: 16px;
+        }
+    </style>
 </head>
 
 <body>
 {% include 'header.html' %}
 
 <!-- Page Header Start -->
-<div class="container-fluid page-header" style="margin-bottom: 90px;">
+<div class="container-fluid page-header" style="margin-bottom: 50px;">
     <div class="container">
-        <div class="d-flex flex-column justify-content-center" style="min-height: 300px">
-            <h3 class="display-4 text-white text-uppercase">Contact</h3>
+        <div class="d-flex flex-column justify-content-center" style="min-height: 240px">
+            <h3 class="display-4 text-white text-uppercase" style="font-size: 2.6rem;">Contact</h3>
             <div class="d-inline-flex text-white">
                 <p class="m-0 text-uppercase"><a class="text-white" href="/">Home</a></p>
                 <i class="fa fa-angle-double-right pt-1 px-3"></i>
@@ -44,33 +74,37 @@
 <!-- Page Header End -->
 
 <!-- Contact Start -->
-    <div class="container-fluid py-5">
-        <div class="container py-5">
-            <div class="text-center mb-5">
-                <h5 class="text-primary text-uppercase mb-3" style="letter-spacing: 5px;">Contact</h5>
-                <h1>Contact For Any Query</h1>
+    <div class="container-fluid py-4 contact-enquiry">
+        <div class="container py-3">
+            <div class="text-center mb-4">
+                <h5 class="section-label text-primary text-uppercase mb-3">Contact</h5>
+                <h1 class="section-title">Contact For Any Query</h1>
             </div>
             <div class="row justify-content-center">
-                <div class="col-lg-8">
-                    <div class="bg-secondary rounded p-5">
-                        <h4 class="text-center mb-4">Receive messages instantly with our PHP and Ajax contact form - available in the <a href="https://htmlcodex.com/downloading/?item=1427">Pro Version</a> only.</h4>
-                        <form>
-                            <div class="control-group mb-3">
-                                <input type="text" class="form-control border-0 p-4" placeholder="Your Name" />
-                            </div>
-                            <div class="control-group mb-3">
-                                <input type="email" class="form-control border-0 p-4" placeholder="Your Email" />
-                            </div>
-                            <div class="control-group mb-3">
-                                <input type="text" class="form-control border-0 p-4" placeholder="Subject" />
-                            </div>
-                            <div class="control-group mb-3">
-                                <textarea class="form-control border-0 py-3 px-4" rows="5" placeholder="Message" ></textarea>
-                            </div>
-                            <div class="text-center">
-                                <button class="btn btn-primary py-3 px-5" type="submit">Send Message</button>
-                            </div>
-                        </form>
+                <div class="col-lg-7 col-md-9 col-12">
+                    <div class="card border-0 contact-card">
+                        <div class="card-header bg-light text-center p-4">
+                            <h1 class="m-0">Contact Us</h1>
+                        </div>
+                        <div class="card-body rounded-bottom bg-primary p-4 p-md-5">
+                            <form>
+                                <div class="form-group">
+                                    <input type="text" class="form-control border-0" placeholder="Your name" required="required" />
+                                </div>
+                                <div class="form-group">
+                                    <input type="email" class="form-control border-0" placeholder="Your email" required="required" />
+                                </div>
+                                <div class="form-group">
+                                    <input type="text" class="form-control border-0" placeholder="Subject" required="required" />
+                                </div>
+                                <div class="form-group">
+                                    <textarea class="form-control border-0" rows="4" placeholder="Your message" required="required"></textarea>
+                                </div>
+                                <div>
+                                    <button class="btn btn-dark btn-block border-0 py-3" type="submit">Send Message</button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
