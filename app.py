@@ -2797,10 +2797,6 @@ def api_verify_otp():
     rec["verified"] = True
     return {"success": True}, 200
 
-@app.route('/forgot-password')
-def forgot_password():
-    return render_template('forgot-password.html')
-
 # ---- Create Add: public advertisement cards (logo, org name, description, visit link) ----
 CAMPUS_ADS_FOLDER = os.path.join(app.root_path, 'static', 'uploads', 'ads')
 ALLOWED_AD_LOGO_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
@@ -2916,6 +2912,129 @@ def delete_campus_ad(ad_id):
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-    
+
+# ---- Forgot / Reset password (admin, expert, college, student) ----
+import hashlib
+from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
+
+reset_serializer = URLSafeTimedSerializer(app.secret_key)
+
+# (table, email column, password column) - searched in this order
+ACCOUNT_TABLES = [
+    ("logindb", "email", "password"),
+    ("collegedb", "Email", "Password"),
+    ("studentdb", "Email", "Password"),
+]
+
+
+def find_account(email):
+    """Returns (table, email_col, pw_col, current_password_value) or None."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        for table, email_col, pw_col in ACCOUNT_TABLES:
+            cursor.execute(f"SELECT {pw_col} FROM {table} WHERE {email_col} = ?", (email,))
+            row = cursor.fetchone()
+            if row:
+                return table, email_col, pw_col, row[0]
+        return None
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def password_fingerprint(pw_value):
+    # Ties the token to the current password, so it stops working once used
+    return hashlib.sha256((pw_value or "").encode("utf-8")).hexdigest()[:16]
+
+
+def load_reset_token(token):
+    """Returns the email if the token is valid, unexpired and unused."""
+    try:
+        data = reset_serializer.loads(token, salt="password-reset", max_age=1800)
+    except (SignatureExpired, BadSignature):
+        return None
+    acc = find_account(data["e"])
+    if not acc or password_fingerprint(acc[3]) != data["f"]:
+        return None
+    return data["e"]
+
+
+def send_reset_email(to_email, link):
+    body = (
+        "We received a request to reset your CampusConnect AI password.\n\n"
+        f"Click the link below to set a new password (valid for 30 minutes):\n{link}\n\n"
+        "If you didn't request this, you can ignore this email."
+    )
+    msg = MIMEText(body, 'plain')
+    msg['Subject'] = 'Reset your CampusConnect AI password'
+    msg['From'] = EMAIL_SENDER
+    msg['To'] = to_email
+    with smtplib.SMTP('smtp.gmail.com', 587) as server:
+        server.starttls()
+        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+
+
+@app.route('/forgot-password')
+def forgot_password():
+    return render_template('forgot-password.html')
+
+
+@app.route('/api/forgot-password', methods=['POST'])
+def api_forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip()
+    if email:
+        try:
+            acc = find_account(email)
+            if acc:
+                token = reset_serializer.dumps(
+                    {"e": email, "f": password_fingerprint(acc[3])}, salt="password-reset"
+                )
+                link = f"{APP_BASE_URL}/reset-password/{token}"
+                send_reset_email(email, link)
+        except Exception as e:
+            print("FORGOT PASSWORD ERROR:", e)
+    # Same reply whether or not the email exists
+    return {"success": True, "message": "If that email is registered, a reset link has been sent."}, 200
+
+
+@app.route('/reset-password/<token>')
+def reset_password_page(token):
+    return render_template('reset-password.html', valid=bool(load_reset_token(token)), token=token)
+
+
+@app.route('/api/reset-password/<token>', methods=['POST'])
+def api_reset_password(token):
+    email = load_reset_token(token)
+    if not email:
+        return {"success": False, "message": "This link is invalid or has expired."}, 400
+
+    data = request.get_json(silent=True) or {}
+    pw = data.get('password') or ''
+    if len(pw) < 6:
+        return {"success": False, "message": "Password must be at least 6 characters."}, 400
+
+    acc = find_account(email)
+    if not acc:
+        return {"success": False, "message": "Account not found."}, 404
+    table, email_col, pw_col, _ = acc
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"UPDATE {table} SET {pw_col} = ? WHERE {email_col} = ?",
+            (generate_password_hash(pw), email)
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True, "message": "Password updated. Redirecting to login..."}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "message": "Could not update password."}, 500
+
 if __name__ == '__main__':
     app.run(debug=True)
