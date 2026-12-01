@@ -3036,5 +3036,34 @@ def api_reset_password(token):
         print("DB ERROR:", e)
         return {"success": False, "message": "Could not update password."}, 500
 
+@app.route('/api/campus/dashboard-counts', methods=['GET'])
+@requires_college
+def campus_dashboard_counts():
+    """Counts for the campus panel dashboard cards."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        def count(sql, params=()):
+            cursor.execute(sql, params)
+            return cursor.fetchone()[0]
+
+        cursor.execute("SELECT CollegeName FROM collegedb WHERE ID = ?", (session['college_id'],))
+        row = cursor.fetchone()
+        college_name = row.CollegeName if row else ''
+
+        data = {
+            "news": count("SELECT COUNT(*) FROM News"),
+            "rojgarsetu": count("SELECT COUNT(*) FROM RojgarSetu"),
+            "review": count("SELECT COUNT(*) FROM Reviews"),
+        }
+
+        cursor.close()
+        conn.close()
+        return {"success": True, **data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+    
 if __name__ == '__main__':
     app.run(debug=True)
