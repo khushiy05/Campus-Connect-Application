@@ -1,4 +1,4 @@
-import { GridIcon } from "../icons";
+import { GridIcon, ChatIcon } from "../icons";
 
 const menuConfig = [
   {
@@ -9,6 +9,12 @@ const menuConfig = [
         name: "Dashboard",
         path: "/",
         component: () => import("../views/Ecommerce.vue"),
+      },
+      {
+        icon: ChatIcon,
+        name: "Connect",
+        path: "/connect",
+        component: () => import("../views/Others/Connect.vue"),
       },
     ],
   },
