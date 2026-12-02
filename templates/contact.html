@@ -87,18 +87,21 @@
                             <h1 class="m-0">Contact Us</h1>
                         </div>
                         <div class="card-body rounded-bottom bg-primary p-4 p-md-5">
-                            <form>
+                            <form id="contactForm">
                                 <div class="form-group">
-                                    <input type="text" class="form-control border-0" placeholder="Your name" required="required" />
+                                    <input type="text" id="contactName" class="form-control border-0" placeholder="Your name" required="required" />
                                 </div>
                                 <div class="form-group">
-                                    <input type="email" class="form-control border-0" placeholder="Your email" required="required" />
+                                    <input type="email" id="contactEmail" class="form-control border-0" placeholder="Your email" required="required" />
                                 </div>
                                 <div class="form-group">
-                                    <input type="text" class="form-control border-0" placeholder="Subject" required="required" />
+                                    <input type="tel" id="contactMobile" class="form-control border-0" placeholder="Your mobile number" required="required" />
                                 </div>
                                 <div class="form-group">
-                                    <textarea class="form-control border-0" rows="4" placeholder="Your message" required="required"></textarea>
+                                    <input type="text" id="contactSubject" class="form-control border-0" placeholder="Subject" required="required" />
+                                </div>
+                                <div class="form-group">
+                                    <textarea id="contactMessage" class="form-control border-0" rows="4" placeholder="Your message" required="required"></textarea>
                                 </div>
                                 <div>
                                     <button class="btn btn-dark btn-block border-0 py-3" type="submit">Send Message</button>
@@ -126,6 +129,40 @@
 
     <!-- Template Javascript -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    <!-- Contact form submit -> saves into Enqdb via /submit-enquiry -->
+    <script>
+    document.getElementById('contactForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const data = {
+            name: document.getElementById('contactName').value,
+            email: document.getElementById('contactEmail').value,
+            mobile: document.getElementById('contactMobile').value,
+            subject: document.getElementById('contactSubject').value,
+            message: document.getElementById('contactMessage').value
+        };
+
+        try {
+            const res = await fetch('/submit-enquiry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                alert('Message sent successfully!');
+                e.target.reset();
+            } else {
+                alert('Something went wrong: ' + result.error);
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Could not connect to server.');
+        }
+    });
+    </script>
 </body>
 
 </html>

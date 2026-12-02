@@ -410,14 +410,19 @@ ensure_college_status_columns()
 # ---- Page routes: ab render_template use ho raha hai, templates/ folder se HTML padhega ----
 @app.route('/submit-enquiry', methods=['POST'])
 def submit_enquiry():
-    data = request.get_json()
-    name = data.get('name')
-    email = data.get('email')
-    mobile = data.get('mobile')
-    message = data.get('message')
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip()
+    mobile = (data.get('mobile') or '').strip()
+    subject = (data.get('subject') or '').strip()
+    message = (data.get('message') or '').strip()
 
     if not name or not email or not mobile:
         return {"success": False, "error": "Missing required fields"}, 400
+
+    # Enqdb has no Subject column, so keep the subject inside the message.
+    if subject:
+        message = f"[Subject: {subject}]\n{message}"
 
     try:
         conn = get_db_connection()
@@ -3064,6 +3069,7 @@ def campus_dashboard_counts():
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
+
     
 if __name__ == '__main__':
     app.run(debug=True)
