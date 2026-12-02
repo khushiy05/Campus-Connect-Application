@@ -1,8 +1,17 @@
 <template>
-  <div>
-    <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">Connect</h2>
-    <p class="mt-2 text-gray-500 dark:text-gray-400">Welcome to Connect.</p>
-  </div>
+  <AdminLayout>
+    <PageBreadcrumb :pageTitle="currentPageTitle" />
+
+    <div
+      class="min-h-[480px] rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/[0.03]"
+    ></div>
+  </AdminLayout>
 </template>
 
-<script setup lang="ts"></script>
+<script setup>
+import { ref } from "vue";
+import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import AdminLayout from "@/components/layout/AdminLayout.vue";
+
+const currentPageTitle = ref("Connect");
+</script>
