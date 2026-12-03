@@ -31,40 +31,57 @@
           No experts have been added yet.
         </div>
 
-        <div
-          v-else
-          class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        >
-          <div
-            v-for="exp in expertiseList"
-            :key="exp.id"
-            class="flex flex-col items-center rounded-xl border border-gray-200 p-5 text-center dark:border-gray-800"
-          >
-            <img
-              v-if="exp.photo_url"
-              :src="API_ORIGIN + exp.photo_url"
-              :alt="exp.name"
-              class="h-28 w-28 rounded-full object-cover"
+        <div v-else>
+          <!-- Search -->
+          <div class="px-5 pt-5">
+            <input
+              v-model="searchQuery"
+              type="text"
+              autocomplete="off"
+              placeholder="Search experts by specialization, name, role or city..."
+              class="h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white/90"
             />
-            <div
-              v-else
-              class="flex h-28 w-28 items-center justify-center rounded-full bg-brand-500 text-3xl font-semibold text-white"
-            >
-              {{ exp.name?.charAt(0) }}
-            </div>
-
-            <h4 class="mt-4 text-base font-semibold text-gray-800 dark:text-white/90">
-              {{ exp.name }}
-            </h4>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ exp.role || exp.domain }}</p>
-
-            <button
-              class="mt-4 w-full rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
-              @click="openExpert(exp)"
-            >
-              Connect
-            </button>
           </div>
+
+          <div
+            v-if="filteredExperts.length"
+            class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            <div
+              v-for="exp in filteredExperts"
+              :key="exp.id"
+              class="flex flex-col items-center rounded-xl border border-gray-200 p-5 text-center dark:border-gray-800"
+            >
+              <img
+                v-if="exp.photo_url"
+                :src="API_ORIGIN + exp.photo_url"
+                :alt="exp.name"
+                class="h-28 w-28 rounded-full object-cover"
+              />
+              <div
+                v-else
+                class="flex h-28 w-28 items-center justify-center rounded-full bg-brand-500 text-3xl font-semibold text-white"
+              >
+                {{ exp.name?.charAt(0) }}
+              </div>
+
+              <h4 class="mt-4 text-base font-semibold text-gray-800 dark:text-white/90">
+                {{ exp.name }}
+              </h4>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ exp.role || exp.domain }}</p>
+
+              <button
+                class="mt-4 w-full rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+                @click="openExpert(exp)"
+              >
+                Read More
+              </button>
+            </div>
+          </div>
+
+          <p v-else class="p-10 text-center text-sm text-gray-400">
+            No experts match your search.
+          </p>
         </div>
       </div>
 
@@ -81,75 +98,61 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 gap-8 p-6 lg:grid-cols-2">
-          <!-- Left: photo + all info -->
-          <div class="space-y-5">
+        <div class="mx-auto max-w-4xl space-y-8 p-6">
+          <!-- Header: photo + name & specialization -->
+          <div class="flex flex-col items-center gap-6 sm:flex-row">
             <img
               v-if="selected.photo_url"
               :src="API_ORIGIN + selected.photo_url"
               :alt="selected.name"
-              class="h-64 w-full rounded-xl object-cover"
+              class="h-36 w-36 flex-shrink-0 rounded-full object-cover"
             />
             <div
               v-else
-              class="flex h-64 w-full items-center justify-center rounded-xl bg-brand-500 text-6xl font-semibold text-white"
+              class="flex h-36 w-36 flex-shrink-0 items-center justify-center rounded-full bg-brand-500 text-5xl font-semibold text-white"
             >
               {{ selected.name?.charAt(0) }}
             </div>
 
-            <div class="rounded-xl border border-gray-200 p-5 dark:border-gray-800">
-              <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+            <div class="min-w-0 text-center sm:text-left">
+              <h2 class="text-2xl font-bold text-gray-800 dark:text-white/90">
                 {{ selected.name }}
-              </h3>
-
-              <dl class="mt-4 space-y-3 text-sm">
-                <div v-for="row in infoRows" :key="row.label">
-                  <dt class="text-gray-500 dark:text-gray-400">{{ row.label }}</dt>
-                  <dd class="mt-0.5 text-gray-800 dark:text-white/90">
-                    <a v-if="row.href" :href="row.href" target="_blank" rel="noopener" class="text-brand-500 underline">{{ row.value }}</a>
-                    <span v-else>{{ row.value }}</span>
-                  </dd>
-                </div>
-              </dl>
+              </h2>
+              <p
+                v-if="selected.domain"
+                class="mt-2 inline-block rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-500 dark:bg-brand-500/15"
+              >
+                {{ selected.domain }}
+              </p>
+              <p
+                v-if="selected.role || selected.city"
+                class="mt-2 text-sm text-gray-500 dark:text-gray-400"
+              >
+                {{ [selected.role, selected.city].filter(Boolean).join(" · ") }}
+              </p>
             </div>
           </div>
 
-          <!-- Right: email form -->
+          <!-- About / description -->
+          <div class="rounded-xl border border-gray-200 p-5 dark:border-gray-800">
+            <h4 class="text-sm font-semibold text-gray-800 dark:text-white/90">
+              About
+            </h4>
+            <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+              {{ selected.about || "No description added yet." }}
+            </p>
+          </div>
+
+          <!-- Message form -->
           <form class="space-y-5" @submit.prevent="sendMessage">
             <div>
               <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
-                Your email
-              </label>
-              <input
-                v-model="form.email"
-                type="email"
-                required
-                placeholder="you@example.com"
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:text-white/90"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
-                Subject
-              </label>
-              <input
-                v-model="form.subject"
-                type="text"
-                required
-                placeholder="What is this about?"
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:text-white/90"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
-                Message
+                Write your message
               </label>
               <textarea
                 v-model="form.message"
                 required
-                rows="7"
+                rows="6"
                 placeholder="Write your message..."
                 class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:text-white/90"
               ></textarea>
@@ -159,13 +162,15 @@
               {{ sendStatus }}
             </p>
 
-            <button
-              type="submit"
-              :disabled="sending"
-              class="rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60"
-            >
-              {{ sending ? "Sending..." : "Send" }}
-            </button>
+            <div class="flex justify-center">
+              <button
+                type="submit"
+                :disabled="sending"
+                class="rounded-lg bg-brand-500 px-8 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+              >
+                {{ sending ? "Sending..." : "Submit" }}
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -188,6 +193,18 @@ const expertiseList = ref([]);
 const loading = ref(false);
 const error = ref("");
 
+const searchQuery = ref("");
+
+const filteredExperts = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return expertiseList.value;
+  return expertiseList.value.filter((exp) =>
+    [exp.domain, exp.name, exp.role, exp.city].some((v) =>
+      (v ?? "").toString().toLowerCase().includes(q)
+    )
+  );
+});
+
 const loadExpertise = async () => {
   loading.value = true;
   error.value = "";
@@ -206,7 +223,6 @@ const loadExpertise = async () => {
       domain: e.Domain,
       city: e.City,
       about: e.About,
-      linkedin: e.LinkedinURL,
       photo_url: e.Photo ? `/static/uploads/experts/${e.Photo}` : null,
     }));
   } catch (e) {
@@ -222,24 +238,12 @@ const selected = ref(null);
 
 const openExpert = (exp) => {
   selected.value = exp;
-  form.value = { email: "", subject: "", message: "" };
+  form.value = { message: "" };
   sendStatus.value = "";
 };
 const closeExpert = () => (selected.value = null);
 
-const infoRows = computed(() => {
-  const s = selected.value;
-  if (!s) return [];
-  return [
-    { label: "Role", value: s.role },
-    { label: "Expertise", value: s.domain },
-    { label: "About", value: s.about },
-    { label: "City", value: s.city },
-    { label: "LinkedIn", value: s.linkedin ? "View profile" : "", href: s.linkedin },
-  ].filter((r) => r.value);
-});
-
-const form = ref({ email: "", subject: "", message: "" });
+const form = ref({ message: "" });
 const sending = ref(false);
 const sendStatus = ref("");
 const sendOk = ref(false);
@@ -254,8 +258,8 @@ const sendMessage = async () => {
       credentials: "include",
       body: JSON.stringify({
         expert_id: selected.value.id,
-        from_email: form.value.email,
-        subject: form.value.subject,
+        from_email: "",
+        subject: `Message for ${selected.value.name}`,
         message: form.value.message,
       }),
     });
@@ -263,7 +267,7 @@ const sendMessage = async () => {
     if (!res.ok || !out.success) throw new Error(out.error || "Request failed");
     sendOk.value = true;
     sendStatus.value = "Message sent.";
-    form.value = { email: "", subject: "", message: "" };
+    form.value = { message: "" };
   } catch (e) {
     sendOk.value = false;
     sendStatus.value = e.message || "Message could not be sent. Please try again.";
