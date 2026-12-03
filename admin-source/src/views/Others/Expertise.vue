@@ -109,7 +109,7 @@
             <input v-model="form.expiry_date" type="date" readonly class="w-full rounded-md border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 dark:text-gray-200 px-3 py-2 text-sm" />
           </div>
 
-<div class="sm:col-span-2 flex gap-3">
+          <div class="sm:col-span-2 flex gap-3">
             <button type="submit" class="px-5 py-2 rounded-md bg-orange-500 text-white text-sm font-medium hover:bg-orange-600">
               Submit
             </button>
@@ -129,6 +129,7 @@
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Name</th>
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Role</th>
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Domain</th>
+                <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Description</th>
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">City</th>
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Plan</th>
                 <th class="px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Amount</th>
@@ -144,6 +145,14 @@
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.Name }}</td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.Role }}</td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.Domain }}</td>
+                <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300 max-w-[260px]">
+                  <p
+                    class="line-clamp-2 break-words"
+                    :title="e.About || e.Description || ''"
+                  >
+                    {{ e.About || e.Description || "-" }}
+                  </p>
+                </td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.City }}</td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.PlanType }}</td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.Amount }}</td>
@@ -153,9 +162,9 @@
                     @click="deleteExpert(e.ID)"
                     :disabled="deletingId === e.ID"
                     class="text-error-500 hover:text-error-600 text-sm font-medium disabled:opacity-50"
-                    >
+                  >
                     {{ deletingId === e.ID ? "Deleting..." : "Delete" }}
-                    </button>
+                  </button>
                 </td>
               </tr>
             </tbody>
@@ -279,6 +288,7 @@ async function submitForm() {
     citySearch.value = "";
     showCityDropdown.value = false;
     photoFile.value = null;
+    showTable.value = true; // show the table so the new entry is visible right away
     fetchExperts();
   } else {
     alert(data.error || "Something went wrong");
