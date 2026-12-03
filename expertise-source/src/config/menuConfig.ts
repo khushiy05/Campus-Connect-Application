@@ -12,9 +12,9 @@ const menuConfig = [
       },
       {
         icon: ChatIcon,
-        name: "Connect",
-        path: "/connect",
-        component: () => import("../views/Others/Connect.vue"),
+        name: "Request",
+        path: "/request",
+        component: () => import("../views/Others/Request.vue"),
       },
     ],
   },
