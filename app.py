@@ -56,6 +56,8 @@ CAMPUS_DASHBOARD_URL = os.environ.get("CAMPUS_DASHBOARD_URL", "http://localhost:
 # NOTE: use 127.0.0.1 (same host as the Flask API on :5000) so the session
 # cookie is sent from the student panel. localhost vs 127.0.0.1 = different site.
 STUDENT_DASHBOARD_URL = os.environ.get("STUDENT_DASHBOARD_URL", "http://127.0.0.1:5175/")
+# Expert panel (same 127.0.0.1 rule applies so the session cookie is sent).
+EXPERT_DASHBOARD_URL = os.environ.get("EXPERT_DASHBOARD_URL", "http://127.0.0.1:5176/")
 
 
 def get_db_connection():
@@ -369,6 +371,16 @@ def requires_student(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if session.get('role') != 'student' or not session.get('student_id'):
+            return {"success": False, "error": "Not logged in."}, 401
+        return f(*args, **kwargs)
+    return decorated
+
+
+def requires_expert(f):
+    """Guards the expert-panel APIs: only a logged-in expert."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if (session.get('role') or '').lower() != 'expert' or not session.get('user_email'):
             return {"success": False, "error": "Not logged in."}, 401
         return f(*args, **kwargs)
     return decorated
@@ -842,12 +854,12 @@ def login_student():
                 cursor.close()
                 conn.close()
 
-                # Send the expert back to whatever page they clicked "Learn
-                # More" from (e.g. /expert/12). Falls back to the homepage.
+                # Experts land on their own panel (port 5176), or on the page
+                # they were trying to reach (e.g. /expert/12) if `next` is set.
                 return {
                     "success": True,
                     "role": "expert",
-                    "redirect": next_url or "/"
+                    "redirect": next_url or EXPERT_DASHBOARD_URL
                 }, 200
 
             cursor.close()
@@ -2676,7 +2688,6 @@ def applied_jobs():
 
 # ---- Connect page (expert panel): message an expert ----
 # The expert LIST reuses the existing GET /api/experts route, so only the send route is new. ----
-# Paste this into app.py, above `if __name__ == '__main__':`
 
 def requires_login(f):
     """Any logged-in user (admin / expert / college / student)."""
@@ -3070,6 +3081,159 @@ def campus_dashboard_counts():
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
-    
+
+# ---- Expert requests: student -> expert ----
+def ensure_expert_requests_table():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='expert_requests' AND xtype='U')
+            CREATE TABLE expert_requests (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                expert_id INT NOT NULL,
+                student_id INT NOT NULL,
+                student_name NVARCHAR(255) NOT NULL,
+                student_email NVARCHAR(255) NOT NULL,
+                message NVARCHAR(2000) NOT NULL,
+                status NVARCHAR(10) NOT NULL DEFAULT 'New',
+                created_at DATETIME NOT NULL DEFAULT GETUTCDATE()
+            )
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure expert_requests table:", e)
+
+
+ensure_expert_requests_table()
+
+
+@app.route('/api/expert-requests', methods=['POST'])
+@requires_student
+def create_expert_request():
+    data = request.get_json(silent=True) or {}
+    expert_id = data.get('expert_id')
+    message = (data.get('message') or '').strip()[:2000]
+
+    if not expert_id or not message:
+        return {"success": False, "error": "Expert and message are required."}, 400
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT 1 FROM Expertdb WHERE ID = ?", (expert_id,))
+        if not cursor.fetchone():
+            cursor.close()
+            conn.close()
+            return {"success": False, "error": "Expert not found."}, 404
+
+        cursor.execute("SELECT Name, Email FROM studentdb WHERE ID = ?", (session['student_id'],))
+        st = cursor.fetchone()
+        if not st:
+            cursor.close()
+            conn.close()
+            session.clear()
+            return {"success": False, "error": "Account no longer exists."}, 401
+
+        cursor.execute(
+            """INSERT INTO expert_requests (expert_id, student_id, student_name, student_email, message)
+               VALUES (?, ?, ?, ?, ?)""",
+            (expert_id, session['student_id'], st.Name, st.Email, message)
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/expert/requests', methods=['GET'])
+@requires_expert
+def get_expert_requests():
+    """Requests addressed to the logged-in expert (matched by email)."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT r.id, r.student_name, r.student_email, r.message, r.status, r.created_at
+               FROM expert_requests r
+               WHERE r.expert_id IN (SELECT ID FROM Expertdb WHERE Email = ?)
+               ORDER BY r.id DESC""",
+            (session['user_email'],)
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [
+            {
+                "id": r.id,
+                "student_name": r.student_name,
+                "student_email": r.student_email,
+                "message": r.message,
+                "status": r.status,
+                "created_at": r.created_at.isoformat() + "Z",
+            }
+            for r in rows
+        ]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/expert/requests/<int:req_id>/read', methods=['PUT'])
+@requires_expert
+def mark_expert_request_read(req_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """UPDATE expert_requests SET status = 'Read'
+               WHERE id = ? AND expert_id IN (SELECT ID FROM Expertdb WHERE Email = ?)""",
+            (req_id, session['user_email'])
+        )
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Request not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+@app.route('/api/expert/dashboard-counts', methods=['GET'])
+@requires_expert
+def expert_dashboard_counts():
+    """Counts for the expert panel dashboard cards."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT COUNT(*),
+                      SUM(CASE WHEN status = 'New' THEN 1 ELSE 0 END)
+               FROM expert_requests
+               WHERE expert_id IN (SELECT ID FROM Expertdb WHERE Email = ?)""",
+            (session['user_email'],)
+        )
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        return {
+            "success": True,
+            "requests": row[0] or 0,       # total requests received
+            "new_requests": row[1] or 0    # unread ones
+        }, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
 if __name__ == '__main__':
     app.run(debug=True)
