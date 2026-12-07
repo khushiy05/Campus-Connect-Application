@@ -89,6 +89,12 @@ const menuConfig = [
         path: "/expert-panel",
         component: () => import("../views/Others/ExpertPanel.vue"),
       },
+      {
+        icon: ListIcon,
+        name: "Quick Wash",
+        path: "/quick-wash",
+        component: () => import("../views/Others/quickwash.vue"),
+      },
     ],
   },
 ];
