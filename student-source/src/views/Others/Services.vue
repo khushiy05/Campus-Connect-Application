@@ -12,10 +12,13 @@
 
       <!-- Cards -->
       <div class="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
-        <div
+        <component
+          :is="service.to ? 'router-link' : 'div'"
           v-for="service in services"
           :key="service.title"
-          class="overflow-hidden rounded-lg bg-gray-50 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:bg-gray-900"
+          :to="service.to"
+          class="block overflow-hidden rounded-lg bg-gray-50 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:bg-gray-900"
+          :class="service.to ? 'cursor-pointer' : ''"
         >
           <!-- Meta tags -->
           <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
@@ -42,7 +45,7 @@
           <p class="text-sm leading-relaxed text-gray-500 dark:text-gray-400">
             {{ service.description }}
           </p>
-        </div>
+        </component>
       </div>
     </div>
   </AdminLayout>
@@ -50,6 +53,7 @@
 
 <script setup>
 import { ref } from "vue";
+import { RouterLink } from "vue-router";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 
@@ -93,12 +97,14 @@ const services = [
     tag1: { label: "Verified Students", icon: icons.users },
     tag2: "Secure",
     description: "Chat safely with approved students — only genuine connections.",
+    to: "/chatbook",
   },
   {
     title: "Mentors",
     tag1: { label: "Skilled Guidance", icon: icons.user },
     tag2: "1-on-1",
     description: "Connect with skilled mentors to guide your learning journey.",
+    to: "/expertise",
   },
 ];
 </script>
