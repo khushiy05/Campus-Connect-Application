@@ -1376,15 +1376,26 @@ def delete_expert(expert_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM Expertdb WHERE ID = ?", (expert_id,))
-        conn.commit()
-        deleted = cursor.rowcount
-        cursor.close()
-        conn.close()
 
-        if deleted == 0:
+        # get the email first, before the row is gone
+        cursor.execute("SELECT Email FROM Expertdb WHERE ID = ?", (expert_id,))
+        ex = cursor.fetchone()
+
+        if not ex:
+            cursor.close()
+            conn.close()
             return {"success": False, "error": "Expert not found."}, 404
 
+        cursor.execute("DELETE FROM Expertdb WHERE ID = ?", (expert_id,))
+        if ex.Email:
+            cursor.execute(
+                "DELETE FROM logindb WHERE email = ? AND role = 'expert'",
+                (ex.Email,)
+            )
+
+        conn.commit()  # both deletes succeed or neither does
+        cursor.close()
+        conn.close()
         return {"success": True}, 200
     except Exception as e:
         print("DB ERROR:", e)
@@ -3234,6 +3245,85 @@ def expert_dashboard_counts():
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
+
+# ============================================================
+# EXPERT PANEL (admin): block / unblock experts
+# ============================================================
+
+def ensure_expert_blocked_column():
+    """Adds Blocked column to Expertdb if missing (auto-migration)."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (
+                SELECT 1 FROM sys.columns
+                WHERE Name = N'Blocked' AND Object_ID = Object_ID(N'Expertdb')
+            )
+            ALTER TABLE Expertdb ADD Blocked BIT NOT NULL DEFAULT 0
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure Expertdb Blocked column:", e)
+
+
+ensure_expert_blocked_column()
+
+
+def _set_expert_blocked(expert_id, value):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("UPDATE Expertdb SET Blocked = ? WHERE ID = ?", (value, expert_id))
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Expert not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/experts/<int:expert_id>/block', methods=['PUT'])
+def block_expert(expert_id):
+    return _set_expert_blocked(expert_id, 1)
+
+
+@app.route('/api/experts/<int:expert_id>/unblock', methods=['PUT'])
+def unblock_expert(expert_id):
+    return _set_expert_blocked(expert_id, 0)
+
+
+@app.before_request
+def kick_blocked_or_deleted_experts():
+    """If a logged-in expert was blocked or deleted by the admin, end their
+    session on their next request. This covers 'blocked experts can't use
+    the panel' and 'deleted experts can't keep using their old login'."""
+    if (session.get('role') or '').lower() != 'expert':
+        return None
+    if request.path.startswith('/static'):
+        return None
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT Blocked FROM Expertdb WHERE Email = ?", (session.get('user_email'),))
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        if row is None or row.Blocked:
+            session.clear()
+            return {
+                "success": False,
+                "error": "Your account has been blocked or removed. Please contact the admin."
+            }, 403
+    except Exception as e:
+        print("EXPERT CHECK ERROR:", e)
+    return None
 
 if __name__ == '__main__':
     app.run(debug=True)

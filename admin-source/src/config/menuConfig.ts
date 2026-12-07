@@ -4,7 +4,6 @@ import {
   TableIcon,
   PageIcon,
   UserCircleIcon,
-  UserGroupIcon, // add this to your icons export (or reuse any existing icon)
 } from "../icons";
 
 // Add a new page here ONLY — sidebar + router both update automatically.
@@ -84,22 +83,11 @@ const menuConfig = [
           },
         ],
       },
-      // ✅ NEW: Expert Panel
       {
+        icon: UserCircleIcon,
         name: "Expert Panel",
-        icon: UserGroupIcon,
-        subItems: [
-          {
-            name: "Register Expert",
-            path: "/register-expert",
-            component: () => import("../views/Others/RegisterExpert.vue"),
-          },
-          {
-            name: "Expert List",
-            path: "/expert-list",
-            component: () => import("../views/Others/ExpertList.vue"),
-          },
-        ],
+        path: "/expert-panel",
+        component: () => import("../views/Others/ExpertPanel.vue"),
       },
     ],
   },
