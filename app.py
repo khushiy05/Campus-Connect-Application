@@ -20,16 +20,20 @@ import hmac
 
 load_dotenv()
 app = Flask(__name__)
+extra_origins = [o.strip() for o in os.environ.get("FRONTEND_ORIGINS", "").split(",") if o.strip()]
+
 CORS(app, supports_credentials=True, origins=[
     "http://127.0.0.1:5173", "http://127.0.0.1:5174", "http://127.0.0.1:5175", "http://127.0.0.1:5176",
-    "http://localhost:5173",  "http://localhost:5174",  "http://localhost:5175",  "http://localhost:5176",
-])
+    "http://localhost:5173", "http://localhost:5174", "http://localhost:5175", "http://localhost:5176",
+] + extra_origins)
 
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'dev-secret-change-this')
 
+IS_PROD = os.environ.get("RENDER") is not None
+
 app.config.update(
-    SESSION_COOKIE_SAMESITE='Lax',   # 'None' requires Secure=True, which Chrome enforces
-    SESSION_COOKIE_SECURE=False,     # True in production over HTTPS
+    SESSION_COOKIE_SAMESITE='None' if IS_PROD else 'Lax',
+    SESSION_COOKIE_SECURE=IS_PROD,
 )
 
 oauth = OAuth(app)
