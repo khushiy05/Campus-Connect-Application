@@ -1,4 +1,23 @@
-﻿FROM python:3.11-slim-bookworm
+FROM node:22-slim AS frontend
+WORKDIR /build
+COPY admin-source/package*.json admin-source/
+RUN cd admin-source && npm install
+COPY admin-source admin-source
+RUN cd admin-source && npm run build-only
+COPY campus-source/package*.json campus-source/
+RUN cd campus-source && npm install
+COPY campus-source campus-source
+RUN cd campus-source && npm run build-only
+COPY student-source/package*.json student-source/
+RUN cd student-source && npm install
+COPY student-source student-source
+RUN cd student-source && npm run build-only
+COPY expertise-source/package*.json expertise-source/
+RUN cd expertise-source && npm install
+COPY expertise-source expertise-source
+RUN cd expertise-source && npm run build-only
+
+FROM python:3.11-slim-bookworm
 
 # Install ODBC driver for SQL Server (Debian 12 / Bookworm) using modern GPG keyring method
 RUN apt-get update && apt-get install -y curl gnupg2 apt-transport-https \
@@ -10,6 +29,10 @@ RUN apt-get update && apt-get install -y curl gnupg2 apt-transport-https \
 
 WORKDIR /app
 COPY . .
+COPY --from=frontend /build/static/admin static/admin
+COPY --from=frontend /build/static/campus static/campus
+COPY --from=frontend /build/static/student static/student
+COPY --from=frontend /build/static/expertise static/expertise
 RUN pip install --no-cache-dir -r requirements.txt
 
 EXPOSE 10000

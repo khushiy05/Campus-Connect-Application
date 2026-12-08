@@ -235,7 +235,7 @@ loginForm.addEventListener('submit', async function (e) {
             if (result.role === 'admin' || result.role === 'college') {
                 // Admin and campus dashboards run on their own dev server
                 // (separate port), so open them in a new tab.
-                window.open(result.redirect, '_blank');
+                window.location.href = result.redirect;
             } else {
                 // Expert (and anything else) stays in this tab, following
                 // the redirect the backend chose (e.g. back to an expert

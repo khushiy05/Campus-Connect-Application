@@ -55,13 +55,13 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
 
 # Where each role lands after a successful login.
-ADMIN_DASHBOARD_URL = os.environ.get("ADMIN_DASHBOARD_URL", "http://localhost:5173/")
-CAMPUS_DASHBOARD_URL = os.environ.get("CAMPUS_DASHBOARD_URL", "http://localhost:5174/")
+ADMIN_DASHBOARD_URL = os.environ.get("ADMIN_DASHBOARD_URL", "/admin/" if IS_PROD else "http://localhost:5173/")
+CAMPUS_DASHBOARD_URL = os.environ.get("CAMPUS_DASHBOARD_URL", "/campus/" if IS_PROD else "http://localhost:5174/")
 # NOTE: use 127.0.0.1 (same host as the Flask API on :5000) so the session
 # cookie is sent from the student panel. localhost vs 127.0.0.1 = different site.
-STUDENT_DASHBOARD_URL = os.environ.get("STUDENT_DASHBOARD_URL", "http://127.0.0.1:5175/")
+STUDENT_DASHBOARD_URL = os.environ.get("STUDENT_DASHBOARD_URL", "/student/" if IS_PROD else "http://127.0.0.1:5175/")
 # Expert panel (same 127.0.0.1 rule applies so the session cookie is sent).
-EXPERT_DASHBOARD_URL = os.environ.get("EXPERT_DASHBOARD_URL", "http://127.0.0.1:5176/")
+EXPERT_DASHBOARD_URL = os.environ.get("EXPERT_DASHBOARD_URL", "/expertise/" if IS_PROD else "http://127.0.0.1:5176/")
 
 
 def get_db_connection():
@@ -1832,16 +1832,49 @@ def get_active_advertisements():
         return {"success": False, "error": str(e)}, 500
 
 
-@app.route('/admin')
+APP_FOLDERS = ('admin', 'campus', 'student', 'expertise')
+
+
+@app.route('/images/<path:path>')
+def dashboard_images(path):
+    # the dashboards share one set of images referenced as /images/...
+    for folder in APP_FOLDERS:
+        root = os.path.join(app.root_path, 'static', folder, 'images')
+        if os.path.isfile(os.path.join(root, path)):
+            return send_from_directory(root, path)
+    return '', 404
+
+
+def serve_spa(folder, path):
+    """Serve a built Vue dashboard; unknown paths fall back to index.html."""
+    root = os.path.join(app.root_path, 'static', folder)
+    if path and os.path.isfile(os.path.join(root, path)):
+        return send_from_directory(root, path)
+    return send_from_directory(root, 'index.html')
+
+
+@app.route('/admin/')
 @app.route('/admin/<path:path>')
-def admin_dashboard(path='index.html'):
-    return send_from_directory('static/admin', path)
+def admin_dashboard(path=''):
+    return serve_spa('admin', path)
 
 
-@app.route('/campus')
+@app.route('/campus/')
 @app.route('/campus/<path:path>')
-def campus_dashboard(path='index.html'):
-    return send_from_directory('static/campus', path)
+def campus_dashboard(path=''):
+    return serve_spa('campus', path)
+
+
+@app.route('/student/')
+@app.route('/student/<path:path>')
+def student_dashboard(path=''):
+    return serve_spa('student', path)
+
+
+@app.route('/expertise/')
+@app.route('/expertise/<path:path>')
+def expertise_dashboard(path=''):
+    return serve_spa('expertise', path)
 
 
 # ---- Review routes ----
@@ -2430,11 +2463,6 @@ def update_student_profile():
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
-
-@app.route('/student/')
-@app.route('/student/<path:path>')
-def student(path=''):
-    return render_template('student.html')
 
 # ---- Chatbook (student group chat) ----
 CHATBOOK_ONLINE_SECONDS = 20

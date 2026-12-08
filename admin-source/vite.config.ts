@@ -7,8 +7,19 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: process.env.NODE_ENV === 'production' ? '/tailadmin-vuejs/' : '/',
-  plugins: [vue(), vueJsx(), vueDevTools()],
+  base: process.env.NODE_ENV === 'production' ? '/admin/' : '/',
+  plugins: [
+    {
+      // In the production build, call the API on the same domain
+      name: 'same-origin-api',
+      apply: 'build',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.includes('/src/')) return code.replaceAll('http://127.0.0.1:5000', '')
+      },
+    },
+    vue(), vueJsx(), vueDevTools(),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -24,5 +35,9 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+  },
+  build: {
+    outDir: '../static/admin',
+    emptyOutDir: true,
   },
 })
