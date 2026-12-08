@@ -54,7 +54,10 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import AdminLayout from '../components/layout/AdminLayout.vue'
+
+const router = useRouter()
 
 const API_BASE = 'http://127.0.0.1:5000'
 const CACHE_KEY = 'student_cache'
@@ -98,8 +101,7 @@ const cards = ref([
 ])
 
 const openUrbanWash = () => {
-  // TODO: set destination
-  // router.push('/urbanwash')  or  window.open('https://your-link', '_blank')
+  router.push('/urbanwash')
 }
 
 const loadUser = async () => {

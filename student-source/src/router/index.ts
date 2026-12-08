@@ -45,6 +45,14 @@ const router = createRouter({
         title: 'Profile',
       },
     },
+        {
+      path: '/urbanwash',
+      name: 'UrbanWash',
+      component: () => import('../views/Others/UrbanWash.vue'),
+      meta: {
+        title: 'UrbanWash',
+      },
+    },
     {
       path: '/form-elements',
       name: 'Form Elements',

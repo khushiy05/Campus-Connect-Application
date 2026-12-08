@@ -3325,5 +3325,124 @@ def kick_blocked_or_deleted_experts():
         print("EXPERT CHECK ERROR:", e)
     return None
 
+    # ---- Quick Wash (separate database: quickwashdb) ----
+def get_quickwash_connection():
+    return get_db_connection()
+
+
+def requires_admin(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if (session.get('role') or '').lower() != 'admin':
+            return {"success": False, "error": "Not logged in.", "message": "Not logged in."}, 401
+        return f(*args, **kwargs)
+    return decorated
+
+
+def requires_student_or_admin(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if (session.get('role') or '').lower() not in ('student', 'admin'):
+            return {"success": False, "error": "Not logged in."}, 401
+        return f(*args, **kwargs)
+    return decorated
+
+
+def _qw_error(msg, code=400):
+    return {"success": False, "error": msg, "message": msg}, code
+
+
+@app.route('/api/quickwash', methods=['POST'])
+@requires_admin
+def add_quickwash():
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    mobile = (data.get('mobile') or '').strip()
+    email = (data.get('email') or '').strip() or None
+    city = (data.get('city') or '').strip()
+    map_location = (data.get('map_location') or '').strip()
+    address = (data.get('address') or '').strip()
+    amount = data.get('amount') or {}
+
+    if not name or not city or not map_location or not address:
+        return _qw_error("Name, city, map location and address are required.")
+    if not (mobile.isdigit() and len(mobile) == 10):
+        return _qw_error("Enter a valid 10-digit mobile number.")
+    try:
+        dry = float(amount.get('dry_clean'))
+        press = float(amount.get('press'))
+        wash = float(amount.get('wash'))
+    except (TypeError, ValueError):
+        return _qw_error("Amounts must be numbers.")
+    if dry < 0 or press < 0 or wash < 0:
+        return _qw_error("Amounts cannot be negative.")
+
+    try:
+        conn = get_quickwash_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO dbo.QuickWash
+               (Name, Mobile, Email, City, MapLocation, Address, DryClean, Press, Wash)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (name, mobile, email, city, map_location, address, dry, press, wash)
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return _qw_error(str(e), 500)
+
+
+@app.route('/api/quickwash', methods=['GET'])
+@requires_student_or_admin
+def get_quickwash():
+    city = (request.args.get('city') or '').strip()
+    try:
+        conn = get_quickwash_connection()
+        cursor = conn.cursor()
+        sql = """SELECT Id, Name, Mobile, Email, City, MapLocation, Address, DryClean, Press, Wash
+                 FROM dbo.QuickWash WHERE IsActive = 1"""
+        params = ()
+        if city:
+            sql += " AND City = ?"
+            params = (city,)
+        sql += " ORDER BY Id DESC"
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [{
+            "id": r.Id, "name": r.Name, "mobile": r.Mobile, "email": r.Email,
+            "city": r.City, "map_location": r.MapLocation, "address": r.Address,
+            "dry_clean": float(r.DryClean), "press": float(r.Press), "wash": float(r.Wash),
+        } for r in rows]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return _qw_error(str(e), 500)
+
+
+@app.route('/api/quickwash/<int:shop_id>', methods=['DELETE'])
+@requires_admin
+def delete_quickwash(shop_id):
+    try:
+        conn = get_quickwash_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dbo.QuickWash WHERE Id = ?", (shop_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if deleted == 0:
+            return _qw_error("Shop not found.", 404)
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return _qw_error(str(e), 500)
+    
+
 if __name__ == '__main__':
     app.run(debug=True)
