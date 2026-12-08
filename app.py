@@ -3325,18 +3325,9 @@ def kick_blocked_or_deleted_experts():
         print("EXPERT CHECK ERROR:", e)
     return None
 
-    # ---- Quick Wash (separate database: quickwashdb) ----
+# ---- Quick Wash ----
 def get_quickwash_connection():
     return get_db_connection()
-
-
-def requires_admin(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if (session.get('role') or '').lower() != 'admin':
-            return {"success": False, "error": "Not logged in.", "message": "Not logged in."}, 401
-        return f(*args, **kwargs)
-    return decorated
 
 
 def requires_student_or_admin(f):
@@ -3353,7 +3344,6 @@ def _qw_error(msg, code=400):
 
 
 @app.route('/api/quickwash', methods=['POST'])
-@requires_admin
 def add_quickwash():
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
@@ -3426,7 +3416,6 @@ def get_quickwash():
 
 
 @app.route('/api/quickwash/<int:shop_id>', methods=['DELETE'])
-@requires_admin
 def delete_quickwash(shop_id):
     try:
         conn = get_quickwash_connection()
@@ -3442,7 +3431,8 @@ def delete_quickwash(shop_id):
     except Exception as e:
         print("DB ERROR:", e)
         return _qw_error(str(e), 500)
-    
+
 
 if __name__ == '__main__':
     app.run(debug=True)
+    
