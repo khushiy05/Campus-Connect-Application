@@ -29,6 +29,12 @@
         </div>
 
         <div class="flex gap-2">
+          <a
+            :href="whatsappHref(s)"
+            target="_blank"
+            rel="noopener"
+            class="rounded-lg bg-green-500 px-4 py-2 text-sm font-semibold text-white hover:bg-green-600"
+          >WhatsApp</a>
           <a :href="`tel:${s.mobile}`" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white">Call</a>
           <a
             :href="mapHref(s.map_location)"
@@ -60,6 +66,13 @@ const mapHref = (loc) =>
   /^https?:\/\//i.test(loc)
     ? loc
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`
+
+  const whatsappHref = (shop) => {
+  let num = String(shop.mobile || '').replace(/\D/g, '')
+  if (num.length === 10) num = '91' + num
+  const msg = `Hi, I found ${shop.name} on CampusConnect and want to know more about your services.`
+  return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`
+}
 
 onMounted(async () => {
   try {
