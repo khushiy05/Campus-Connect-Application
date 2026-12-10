@@ -56,18 +56,31 @@
           </div>
 
           <div>
-            <label :class="labelClass">Map Location <span class="text-red-500">*</span></label>
+            <label :class="labelClass">
+              Map Location
+              <span class="text-xs font-normal text-gray-400">(auto-filled from address)</span>
+            </label>
             <div class="flex gap-2">
               <input
                 v-model.trim="form.mapLocation"
                 type="text"
-                placeholder="Google Maps link or latitude, longitude"
+                placeholder="latitude, longitude (or Google Maps link)"
                 :class="inputClass"
               />
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                :disabled="finding"
+                class="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+                @click="findOnMap"
+              >
+                {{ finding ? "Searching..." : "Find address on map" }}
+              </button>
               <button
                 type="button"
                 :disabled="locating"
-                class="shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/5"
+                class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/5"
                 @click="useMyLocation"
               >
                 {{ locating ? "Locating..." : "Use my location" }}
@@ -86,6 +99,22 @@
             :class="inputClass"
           ></textarea>
           <p v-if="errors.address" :class="errorClass">{{ errors.address }}</p>
+        </div>
+
+        <!-- Map preview -->
+        <div v-if="previewSrc">
+          <p class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+            Map preview
+            <span class="text-xs font-normal text-gray-400">
+              (pin galat ho to address thoda badal ke dobara "Find address on map" dabao)
+            </span>
+          </p>
+          <iframe
+            :src="previewSrc"
+            class="h-64 w-full rounded-xl border border-gray-200 dark:border-gray-800"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
         </div>
 
         <!-- Amount -->
@@ -126,6 +155,13 @@
         <div class="flex justify-end gap-3">
           <button
             type="button"
+            class="rounded-lg border border-brand-500 px-5 py-2.5 text-sm font-semibold text-brand-500 hover:bg-brand-50 dark:hover:bg-white/5"
+            @click="toggleShow"
+          >
+            {{ showList ? "Hide" : "Show" }}
+          </button>
+          <button
+            type="button"
             class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-white/90 dark:hover:bg-white/5"
             @click="resetForm"
           >
@@ -141,11 +177,55 @@
         </div>
       </form>
     </div>
+
+    <!-- Added shops (opens with the Show button) -->
+    <div
+      v-if="showList"
+      class="mt-6 rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]"
+    >
+      <div class="border-b border-gray-200 px-6 py-5 dark:border-gray-800">
+        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+          Added Laundry Shops ({{ shops.length }})
+        </h3>
+      </div>
+
+      <div class="p-6">
+        <p v-if="loadingList" class="text-sm text-gray-500">Loading...</p>
+        <p v-else-if="listError" class="text-sm text-red-500">{{ listError }}</p>
+        <p v-else-if="!shops.length" class="text-sm text-gray-500">No shops added yet.</p>
+
+        <div v-else class="space-y-4">
+          <div
+            v-for="s in shops"
+            :key="s.id"
+            class="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div class="text-sm text-gray-700 dark:text-white/90">
+              <p class="text-base font-semibold">{{ s.name }}</p>
+              <p class="mt-1 text-gray-500">{{ s.address }}, {{ s.city }}</p>
+              <p class="mt-1 text-gray-500">📞 {{ s.mobile }}<span v-if="s.email"> · {{ s.email }}</span></p>
+              <p class="mt-1 text-gray-500">📍 {{ s.map_location }}</p>
+              <p class="mt-1">
+                Dry Clean ₹{{ s.dry_clean }} · Press ₹{{ s.press }} · Wash ₹{{ s.wash }}
+              </p>
+            </div>
+            <button
+              type="button"
+              :disabled="deletingId === s.id"
+              class="shrink-0 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50"
+              @click="deleteShop(s)"
+            >
+              {{ deletingId === s.id ? "Deleting..." : "Delete" }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref, reactive } from "vue";
+import { ref, reactive, computed } from "vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 
@@ -175,8 +255,105 @@ const form = reactive(emptyForm());
 const errors = reactive({});
 const saving = ref(false);
 const locating = ref(false);
+const finding = ref(false);
 const message = ref("");
 const messageType = ref("success");
+
+// ---- Show / Delete added shops ----
+const shops = ref([]);
+const showList = ref(false);
+const loadingList = ref(false);
+const listError = ref("");
+const deletingId = ref(null);
+
+const loadShops = async () => {
+  loadingList.value = true;
+  listError.value = "";
+  try {
+    const res = await fetch(API, { credentials: "include" });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Could not load shops.");
+    shops.value = data.data;
+  } catch (e) {
+    listError.value = e.message || "Could not load shops.";
+  } finally {
+    loadingList.value = false;
+  }
+};
+
+const toggleShow = async () => {
+  showList.value = !showList.value;
+  if (showList.value) await loadShops();
+};
+
+const deleteShop = async (shop) => {
+  if (!window.confirm(`Delete "${shop.name}"? This cannot be undone.`)) return;
+  deletingId.value = shop.id;
+  try {
+    const res = await fetch(`${API}/${shop.id}`, { method: "DELETE", credentials: "include" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) throw new Error(data.error || "Could not delete.");
+    shops.value = shops.value.filter((s) => s.id !== shop.id);
+  } catch (e) {
+    listError.value = e.message || "Could not delete.";
+  } finally {
+    deletingId.value = null;
+  }
+};
+
+// ---- Address -> latitude, longitude (OpenStreetMap Nominatim, free, no API key) ----
+const geocodeOnce = async (query) => {
+  const url =
+    "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=" +
+    encodeURIComponent(query);
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error("Map search failed.");
+  const results = await res.json();
+  if (!results.length) return null;
+  return `${parseFloat(results[0].lat).toFixed(6)}, ${parseFloat(results[0].lon).toFixed(6)}`;
+};
+
+// Tries the full address first, then drops the first part (shop number etc.) step by step.
+const geocodeAddress = async () => {
+  const parts = form.address.split(",").map((p) => p.trim()).filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    const query = [...parts.slice(i), form.city].join(", ");
+    const found = await geocodeOnce(query);
+    if (found) return found;
+  }
+  return null;
+};
+
+const findOnMap = async () => {
+  message.value = "";
+  if (!form.address || !form.city) {
+    errors.mapLocation = "Enter the address and city first.";
+    return;
+  }
+  delete errors.mapLocation;
+  finding.value = true;
+  try {
+    const coords = await geocodeAddress();
+    if (!coords) {
+      message.value = "Address not found on the map. Try adding area or landmark, or use 'Use my location'.";
+      messageType.value = "error";
+      return;
+    }
+    form.mapLocation = coords;
+  } catch (e) {
+    message.value = e.message || "Could not search the map.";
+    messageType.value = "error";
+  } finally {
+    finding.value = false;
+  }
+};
+
+// Live preview of the pin (works when the field holds "lat, lng")
+const previewSrc = computed(() => {
+  const m = form.mapLocation.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (!m) return "";
+  return `https://maps.google.com/maps?q=${m[1]},${m[2]}&z=16&output=embed`;
+});
 
 const validate = () => {
   Object.keys(errors).forEach((k) => delete errors[k]);
@@ -185,7 +362,6 @@ const validate = () => {
   if (!/^\d{10}$/.test(form.mobile)) errors.mobile = "Enter a valid 10-digit mobile number.";
   if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) errors.email = "Enter a valid email address.";
   if (!form.city) errors.city = "City is required.";
-  if (!form.mapLocation) errors.mapLocation = "Map location is required.";
   if (!form.address) errors.address = "Address is required.";
 
   for (const key of ["dryClean", "press", "wash"]) {
@@ -211,7 +387,7 @@ const useMyLocation = () => {
       locating.value = false;
     },
     () => {
-      message.value = "Could not get your location. Paste a Google Maps link instead.";
+      message.value = "Could not get your location. Use 'Find address on map' instead.";
       messageType.value = "error";
       locating.value = false;
     }
@@ -230,6 +406,16 @@ const submitForm = async () => {
 
   saving.value = true;
   try {
+    // If the admin didn't pick a map location, get it from the address automatically.
+    if (!form.mapLocation) {
+      const coords = await geocodeAddress();
+      if (!coords) {
+        errors.mapLocation = "Could not find this address on the map. Edit the address or use 'Use my location'.";
+        return;
+      }
+      form.mapLocation = coords;
+    }
+
     const res = await fetch(API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -255,6 +441,7 @@ const submitForm = async () => {
     message.value = "Quick Wash details saved.";
     messageType.value = "success";
     Object.assign(form, emptyForm());
+    if (showList.value) await loadShops();
   } catch (err) {
     message.value = err.message || "Could not save. Please try again.";
     messageType.value = "error";
