@@ -73,6 +73,7 @@ const services = [
     tag1: { label: "Google Maps", icon: icons.pin },
     tag2: "Live Updates",
     description: "Find the best mess and tiffin options near your hostel instantly.",
+    to: "/mess-tiffin",
   },
   {
     title: "Hostel Near Me",

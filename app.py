@@ -3465,6 +3465,95 @@ def delete_quickwash(shop_id):
         return _qw_error(str(e), 500)
 
 
+
+# ---- Mess & Tiffin Finder ----
+@app.route('/api/mess', methods=['POST'])
+def add_mess():
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    mobile = (data.get('mobile') or '').strip()
+    email = (data.get('email') or '').strip() or None
+    city = (data.get('city') or '').strip()
+    map_location = (data.get('map_location') or '').strip()
+    amount = data.get('amount') or {}
+
+    if not name or not city or not map_location:
+        return {"success": False, "error": "Name, city and map location are required."}, 400
+    if not (mobile.isdigit() and len(mobile) == 10):
+        return {"success": False, "error": "Enter a valid 10-digit mobile number."}, 400
+    try:
+        full = float(amount.get('full_tiffin'))
+        half = float(amount.get('half_tiffin'))
+    except (TypeError, ValueError):
+        return {"success": False, "error": "Amounts must be numbers."}, 400
+    if full < 0 or half < 0:
+        return {"success": False, "error": "Amounts cannot be negative."}, 400
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO dbo.MessTiffin
+               (Name, Mobile, Email, City, MapLocation, FullTiffin, HalfTiffin)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (name, mobile, email, city, map_location, full, half)
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/mess', methods=['GET'])
+@requires_student_or_admin
+def get_mess():
+    city = (request.args.get('city') or '').strip()
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        sql = """SELECT Id, Name, Mobile, Email, City, MapLocation, FullTiffin, HalfTiffin
+                 FROM dbo.MessTiffin WHERE IsActive = 1"""
+        params = ()
+        if city:
+            sql += " AND City = ?"
+            params = (city,)
+        sql += " ORDER BY Id DESC"
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [{
+            "id": r.Id, "name": r.Name, "mobile": r.Mobile, "email": r.Email,
+            "city": r.City, "map_location": r.MapLocation,
+            "full_tiffin": float(r.FullTiffin), "half_tiffin": float(r.HalfTiffin),
+        } for r in rows]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/mess/<int:mess_id>', methods=['DELETE'])
+def delete_mess(mess_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dbo.MessTiffin WHERE Id = ?", (mess_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if deleted == 0:
+            return {"success": False, "error": "Mess not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+    
 if __name__ == '__main__':
     app.run(debug=True)
     

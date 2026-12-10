@@ -42,6 +42,14 @@ const router = createRouter({
         title: 'Profile',
       },
     },
+        {
+      path: '/mess-tiffin',
+      name: 'Mess Tiffin',
+      component: () => import('../views/Others/MessTiffin.vue'),
+      meta: {
+        title: 'Mess & Tiffin Finder',
+      },
+    },
     {
       path: '/form-elements',
       name: 'Form Elements',
