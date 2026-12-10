@@ -70,6 +70,12 @@ const menuConfig = [
             path: "/add-news",
             component: () => import("../views/Others/AddNews.vue"),
           },
+          {
+        icon: PageIcon,
+        name: "Services",
+        path: "/services",
+        component: () => import("../views/Others/Services.vue"),
+      },
         ],
       },
       {
@@ -95,6 +101,7 @@ const menuConfig = [
         path: "/quick-wash",
         component: () => import("../views/Others/quickwash.vue"),
       },
+      
     ],
   },
 ];
