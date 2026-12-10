@@ -7,8 +7,19 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: process.env.NODE_ENV === 'production' ? '/static/campus/' : '/',
-  plugins: [vue(), vueJsx(), vueDevTools()],
+  base: process.env.NODE_ENV === 'production' ? '/student/' : '/',
+  plugins: [
+    {
+      // In the production build, call the API on the same domain
+      name: 'same-origin-api',
+      apply: 'build',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.includes('/src/')) return code.replaceAll('http://127.0.0.1:5000', '')
+      },
+    },
+    vue(), vueJsx(), vueDevTools(),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -16,7 +27,7 @@ export default defineConfig({
   },
   server: {
     host: '127.0.0.1',
-    port: 5174,
+    port: 5175,
     strictPort: true,
     proxy: {
       '/api': {
@@ -26,12 +37,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../static/campus',
+    outDir: '../static/student',
     emptyOutDir: true,
-    rollupOptions: {
-      output: {
-        manualChunks: undefined,
-      },
-    },
   },
 })
