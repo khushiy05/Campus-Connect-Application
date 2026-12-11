@@ -62,6 +62,11 @@ const router = createRouter({
       },
     },
     {
+      path: "/mess-tiffin",
+      name: "MessTiffinList",
+      component: () => import("@/views/Others/MessTiffinList.vue")
+    },
+    {
       path: '/basic-tables',
       name: 'Basic Tables',
       component: () => import('../views/Tables/BasicTables.vue'),
