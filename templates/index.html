@@ -70,7 +70,19 @@
     }
 }
 .reg-dropdown {
-    margin-left: 30px !important;
+    margin-left: 12px !important;
+}
+
+/* Login button - same look as Registration button */
+#loginBtn,
+#loginBtn:hover,
+#loginBtn:focus,
+#loginBtn:active {
+    background-color: #ff6600 !important;
+    border-color: #ff6600 !important;
+    color: #fff !important;
+    box-shadow: none !important;
+    transition: none !important;
 }
 </style>
 </head>
@@ -167,16 +179,23 @@ document.addEventListener('DOMContentLoaded', loadAdMarquee);
                             <a href="{{ url_for('rojgarsetu') }}" class="nav-item nav-link {% if request.endpoint == 'rojgarsetu' %}active{% endif %}">RojgarSetu</a>
                             <a href="{{ url_for('advertisement') }}" class="nav-item nav-link {% if request.endpoint == 'advertisement' %}active{% endif %}">Advertisement</a>
                             <a href="{{ url_for('contact') }}" class="nav-item nav-link {% if request.endpoint == 'contact' %}active{% endif %}">Contact</a>
+                            <!-- Login link for mobile (desktop uses the button on the right) -->
+                            <a href="/login.html" target="_blank" rel="noopener" class="nav-item nav-link d-lg-none">Login</a>
                         </div>
 
-                        <div class="dropdown reg-dropdown ml-auto d-none d-lg-block">
-                            <button id="registrationBtn" class="btn btn-primary py-2 px-4 dropdown-toggle" type="button"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                Registration
-                            </button>
-                            <div class="dropdown-menu dropdown-menu-right">
-                                <a class="dropdown-item" href="{{ url_for('registration') }}" target="_blank">Campus Registration</a>
-                                <a class="dropdown-item" href="/student-registration" target="_blank">Student Registration</a>
+                        <!-- Login + Registration (desktop) -->
+                        <div class="auth-buttons d-none d-lg-flex align-items-center ml-auto">
+                            <a id="loginBtn" href="/login.html" target="_blank" rel="noopener" class="btn btn-primary py-2 px-4">Login</a>
+
+                            <div class="dropdown reg-dropdown">
+                                <button id="registrationBtn" class="btn btn-primary py-2 px-4 dropdown-toggle" type="button"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    Registration
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-right">
+                                    <a class="dropdown-item" href="{{ url_for('registration') }}" target="_blank">Campus Registration</a>
+                                    <a class="dropdown-item" href="/student-registration" target="_blank">Student Registration</a>
+                                </div>
                             </div>
                         </div>
                     </div>
