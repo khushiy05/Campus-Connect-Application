@@ -3467,6 +3467,28 @@ def delete_quickwash(shop_id):
 
 
 # ---- Mess & Tiffin Finder ----
+def ensure_mess_address_column():
+    """Adds Address to dbo.MessTiffin if missing (auto-migration)."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (
+                SELECT 1 FROM sys.columns
+                WHERE Name = N'Address' AND Object_ID = Object_ID(N'dbo.MessTiffin')
+            )
+            ALTER TABLE dbo.MessTiffin ADD Address NVARCHAR(500) NULL
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure MessTiffin Address column:", e)
+
+
+ensure_mess_address_column()
+
+
 @app.route('/api/mess', methods=['POST'])
 def add_mess():
     data = request.get_json(silent=True) or {}
@@ -3474,6 +3496,7 @@ def add_mess():
     mobile = (data.get('mobile') or '').strip()
     email = (data.get('email') or '').strip() or None
     city = (data.get('city') or '').strip()
+    address = (data.get('address') or '').strip() or None
     map_location = (data.get('map_location') or '').strip()
     amount = data.get('amount') or {}
 
@@ -3494,9 +3517,9 @@ def add_mess():
         cursor = conn.cursor()
         cursor.execute(
             """INSERT INTO dbo.MessTiffin
-               (Name, Mobile, Email, City, MapLocation, FullTiffin, HalfTiffin)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (name, mobile, email, city, map_location, full, half)
+               (Name, Mobile, Email, City, Address, MapLocation, FullTiffin, HalfTiffin)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (name, mobile, email, city, address, map_location, full, half)
         )
         conn.commit()
         cursor.close()
@@ -3514,7 +3537,7 @@ def get_mess():
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        sql = """SELECT Id, Name, Mobile, Email, City, MapLocation, FullTiffin, HalfTiffin
+        sql = """SELECT Id, Name, Mobile, Email, City, Address, MapLocation, FullTiffin, HalfTiffin
                  FROM dbo.MessTiffin WHERE IsActive = 1"""
         params = ()
         if city:
@@ -3528,31 +3551,14 @@ def get_mess():
 
         data = [{
             "id": r.Id, "name": r.Name, "mobile": r.Mobile, "email": r.Email,
-            "city": r.City, "map_location": r.MapLocation,
+            "city": r.City, "address": r.Address or "", "map_location": r.MapLocation,
             "full_tiffin": float(r.FullTiffin), "half_tiffin": float(r.HalfTiffin),
         } for r in rows]
         return {"success": True, "data": data}, 200
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-
-
-@app.route('/api/mess/<int:mess_id>', methods=['DELETE'])
-def delete_mess(mess_id):
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM dbo.MessTiffin WHERE Id = ?", (mess_id,))
-        conn.commit()
-        deleted = cursor.rowcount
-        cursor.close()
-        conn.close()
-        if deleted == 0:
-            return {"success": False, "error": "Mess not found."}, 404
-        return {"success": True}, 200
-    except Exception as e:
-        print("DB ERROR:", e)
-        return {"success": False, "error": str(e)}, 500
+    
     
 if __name__ == '__main__':
     app.run(debug=True)

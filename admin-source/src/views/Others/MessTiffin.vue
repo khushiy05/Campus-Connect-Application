@@ -122,6 +122,13 @@
         <div class="mt-8 flex justify-end gap-3">
           <button
             type="button"
+            class="rounded-lg border border-brand-500 px-5 py-2.5 text-sm font-medium text-brand-500 hover:bg-brand-50 dark:hover:bg-white/5"
+            @click="toggleShow"
+          >
+            {{ showList ? "Hide" : "Show" }}
+          </button>
+          <button
+            type="button"
             class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
             @click="resetForm"
           >
@@ -135,6 +142,50 @@
           >
             {{ saving ? "Saving..." : "Submit" }}
           </button>
+        </div>
+      </div>
+
+      <!-- Added mess list (opens with the Show button) -->
+      <div
+        v-if="showList"
+        class="mt-6 rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]"
+      >
+        <div class="border-b border-gray-200 px-6 py-5 dark:border-gray-800">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+            Added Mess &amp; Tiffin ({{ messList.length }})
+          </h3>
+        </div>
+
+        <div class="p-6">
+          <p v-if="loadingList" class="text-sm text-gray-500">Loading...</p>
+          <p v-else-if="listError" class="text-sm text-red-500">{{ listError }}</p>
+          <p v-else-if="!messList.length" class="text-sm text-gray-500">No mess added yet.</p>
+
+          <div v-else class="space-y-4">
+            <div
+              v-for="m in messList"
+              :key="m.id"
+              class="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="text-sm text-gray-700 dark:text-white/90">
+                <p class="text-base font-semibold">{{ m.name }}</p>
+                <p class="mt-1 text-gray-500">{{ m.city }}</p>
+                <p class="mt-1 text-gray-500">
+                  📞 {{ m.mobile }}<span v-if="m.email"> · {{ m.email }}</span>
+                </p>
+                <p class="mt-1 text-gray-500">📍 {{ m.map_location }}</p>
+                <p class="mt-1">Full Tiffin ₹{{ m.full_tiffin }} · Half Tiffin ₹{{ m.half_tiffin }}</p>
+              </div>
+              <button
+                type="button"
+                :disabled="deletingId === m.id"
+                class="shrink-0 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50"
+                @click="deleteMess(m)"
+              >
+                {{ deletingId === m.id ? "Deleting..." : "Delete" }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -171,6 +222,51 @@ const finding = ref(false);
 const locating = ref(false);
 const message = ref("");
 const isError = ref(false);
+
+// ---- Show / Delete added mess ----
+const messList = ref([]);
+const showList = ref(false);
+const loadingList = ref(false);
+const listError = ref("");
+const deletingId = ref(null);
+
+const loadMess = async () => {
+  loadingList.value = true;
+  listError.value = "";
+  try {
+    const res = await fetch(`${API_BASE}/api/mess`, { credentials: "include" });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Could not load data.");
+    messList.value = data.data;
+  } catch (e) {
+    listError.value = e.message || "Could not load data.";
+  } finally {
+    loadingList.value = false;
+  }
+};
+
+const toggleShow = async () => {
+  showList.value = !showList.value;
+  if (showList.value) await loadMess();
+};
+
+const deleteMess = async (m) => {
+  if (!window.confirm(`Delete "${m.name}"? This cannot be undone.`)) return;
+  deletingId.value = m.id;
+  try {
+    const res = await fetch(`${API_BASE}/api/mess/${m.id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) throw new Error(data.error || "Could not delete.");
+    messList.value = messList.value.filter((x) => x.id !== m.id);
+  } catch (e) {
+    listError.value = e.message || "Could not delete.";
+  } finally {
+    deletingId.value = null;
+  }
+};
 
 function resetForm() {
   Object.assign(form, emptyForm());
@@ -301,6 +397,7 @@ async function submitForm() {
     if (data.success) {
       showMessage("Mess saved successfully.");
       resetForm();
+      if (showList.value) await loadMess();
     } else {
       showMessage(data.error || "Could not save.", true);
     }
