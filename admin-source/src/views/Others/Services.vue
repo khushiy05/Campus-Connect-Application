@@ -80,6 +80,7 @@ const services = [
     tag1: { label: "Google Maps", icon: icons.pin },
     tag2: "Real-Time",
     description: "Locate verified hostels close to your campus in seconds.",
+    to: "/hostel-near-me",
   },
   {
     title: "Library Locator",
@@ -98,6 +99,7 @@ const services = [
     tag1: { label: "Verified Students", icon: icons.users },
     tag2: "Secure",
     description: "Chat safely with approved students — only genuine connections.",
+    to: "/chatbook",
   },
   {
     title: "Mentors",

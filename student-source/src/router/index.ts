@@ -67,6 +67,11 @@ const router = createRouter({
       component: () => import("@/views/Others/MessTiffinList.vue")
     },
     {
+      path: "/hostel-near-me",
+      name: "HostelList",
+      component: () => import("@/views/Others/HostelList.vue")
+    },
+    {
       path: '/basic-tables',
       name: 'Basic Tables',
       component: () => import('../views/Tables/BasicTables.vue'),

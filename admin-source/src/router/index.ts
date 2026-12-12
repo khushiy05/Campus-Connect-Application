@@ -50,6 +50,14 @@ const router = createRouter({
         title: 'Mess & Tiffin Finder',
       },
     },
+        {
+      path: '/hostel-near-me',
+      name: 'Hostel Near Me',
+      component: () => import('../views/Others/HostelAdmin.vue'),
+      meta: {
+        title: 'Hostel Near Me',
+      },
+    },
     {
       path: '/form-elements',
       name: 'Form Elements',

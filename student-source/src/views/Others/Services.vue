@@ -5,7 +5,7 @@
     <div class="mx-auto max-w-5xl py-6">
       <!-- Section heading -->
       <div class="mb-10 text-center">
-    <h2 class="mt-2 text-3xl font-bold text-gray-800 dark:text-white/90">
+        <h2 class="mt-2 text-3xl font-bold text-gray-800 dark:text-white/90">
           Our Services
         </h2>
       </div>
@@ -80,6 +80,7 @@ const services = [
     tag1: { label: "Google Maps", icon: icons.pin },
     tag2: "Real-Time",
     description: "Locate verified hostels close to your campus in seconds.",
+    to: "/hostel-near-me",
   },
   {
     title: "Library Locator",
@@ -98,7 +99,6 @@ const services = [
     tag1: { label: "Verified Students", icon: icons.users },
     tag2: "Secure",
     description: "Chat safely with approved students — only genuine connections.",
-    to: "/chatbook",
   },
   {
     title: "Mentors",
