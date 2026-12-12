@@ -3,7 +3,7 @@
     <PageBreadcrumb :pageTitle="currentPageTitle" />
 
     <div class="mx-auto max-w-6xl py-6">
-      <!-- Search + city filter -->
+      <!-- Search + city filter + Near me -->
       <div class="mb-6 flex flex-col gap-3 md:flex-row">
         <input
           v-model="search"
@@ -18,7 +18,17 @@
           <option value="">All cities</option>
           <option v-for="c in cities" :key="c" :value="c">{{ c }}</option>
         </select>
+        <button
+          type="button"
+          :disabled="locating"
+          @click="findNearMe"
+          class="h-11 shrink-0 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+        >
+          {{ locating ? "Locating..." : userLoc ? "Refresh location" : "📍 Near me" }}
+        </button>
       </div>
+
+      <p v-if="geoError" class="mb-4 text-sm text-red-500">{{ geoError }}</p>
 
       <p v-if="loading" class="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
 
@@ -38,6 +48,9 @@
         >
           <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ m.name }}</h4>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ m.city }}</p>
+          <p v-if="m.distance !== null" class="mt-1 text-sm font-semibold text-green-600">
+            {{ m.distance < 1 ? Math.round(m.distance * 1000) + " m" : m.distance.toFixed(1) + " km" }} away
+          </p>
 
           <div class="mt-4 grid grid-cols-2 gap-3">
             <div class="rounded-lg bg-gray-50 p-3 dark:bg-white/5">
@@ -92,22 +105,83 @@ const error = ref("");
 const search = ref("");
 const selectedCity = ref("");
 
+const userLoc = ref(null);
+const locating = ref(false);
+const geoError = ref("");
+
 const mapUrl = (loc) =>
   /^https?:\/\//i.test(loc)
     ? loc
     : `https://www.google.com/maps?q=${encodeURIComponent(loc)}`;
-    
+
+// Extracts lat/lng from "21.14, 79.08" or a Google Maps link
+const parseCoords = (loc = "") => {
+  const patterns = [
+    /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/,
+  ];
+  for (const p of patterns) {
+    const m = String(loc).match(p);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  }
+  return null;
+};
+
+// Haversine distance in km
+const distanceKm = (a, b) => {
+  const rad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+const findNearMe = () => {
+  geoError.value = "";
+  if (!navigator.geolocation) {
+    geoError.value = "Location is not supported by this browser.";
+    return;
+  }
+  locating.value = true;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      userLoc.value = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      locating.value = false;
+    },
+    () => {
+      geoError.value = "Could not get your location. Please allow location access.";
+      locating.value = false;
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+};
+
 const cities = computed(() =>
   [...new Set(list.value.map((m) => m.city).filter(Boolean))].sort()
 );
 
-const filtered = computed(() =>
-  list.value.filter((m) => {
-    const matchName = m.name.toLowerCase().includes(search.value.trim().toLowerCase());
-    const matchCity = !selectedCity.value || m.city === selectedCity.value;
-    return matchName && matchCity;
-  })
-);
+const filtered = computed(() => {
+  const result = list.value
+    .filter((m) => {
+      const matchName = m.name.toLowerCase().includes(search.value.trim().toLowerCase());
+      const matchCity = !selectedCity.value || m.city === selectedCity.value;
+      return matchName && matchCity;
+    })
+    .map((m) => {
+      const c = parseCoords(m.map_location);
+      const distance = c && userLoc.value ? distanceKm(userLoc.value, c) : null;
+      return { ...m, distance };
+    });
+
+  if (!userLoc.value) return result;
+  // nearest first; unknown distances go to the end
+  return result.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+});
 
 onMounted(async () => {
   try {
