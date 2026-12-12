@@ -28,8 +28,8 @@
             <label :class="labelClass">Type *</label>
             <select v-model="form.hostel_type" :class="inputClass">
               <option value="" disabled>Select type</option>
-              <option value="Big">Big</option>
-              <option value="Small">Small</option>
+              <option value="Big">Boys</option>
+              <option value="Small">Girls</option>
             </select>
           </div>
 
@@ -39,6 +39,18 @@
           </div>
 
           <div>
+            <label :class="labelClass">Mobile *</label>
+            <input
+              v-model="form.mobile"
+              type="tel"
+              maxlength="10"
+              placeholder="10-digit mobile number"
+              :class="inputClass"
+              @input="form.mobile = form.mobile.replace(/\D/g, '')"
+            />
+          </div>
+
+          <div class="md:col-span-2">
             <label :class="labelClass">
               Facilities
               <span class="text-xs font-normal text-gray-400">(comma separated)</span>
@@ -170,6 +182,7 @@
                   </span>
                 </p>
                 <p class="mt-1 text-gray-500">{{ h.address }}, {{ h.city }}</p>
+                <p v-if="h.mobile" class="mt-1 text-gray-500">📞 {{ h.mobile }}</p>
                 <p v-if="h.facilities" class="mt-1 text-gray-500">🛏️ {{ h.facilities }}</p>
                 <p class="mt-1 text-gray-500">📍 {{ h.map_location }}</p>
               </div>
@@ -215,6 +228,7 @@ const emptyForm = () => ({
   name: "",
   hostel_type: "",
   city: "",
+  mobile: "",
   facilities: "",
   address: "",
   map_location: "",
@@ -261,6 +275,7 @@ const startEdit = (h) => {
     name: h.name,
     hostel_type: h.hostel_type,
     city: h.city,
+    mobile: h.mobile || "",
     facilities: h.facilities || "",
     address: h.address,
     map_location: h.map_location,
@@ -373,6 +388,9 @@ async function submitForm() {
   if (!form.hostel_type) {
     return showMessage("Choose the hostel type (Big or Small).", true);
   }
+  if (!/^\d{10}$/.test(form.mobile)) {
+    return showMessage("Enter a valid 10-digit mobile number.", true);
+  }
 
   saving.value = true;
   try {
@@ -399,6 +417,7 @@ async function submitForm() {
           name: form.name,
           address: form.address,
           city: form.city,
+          mobile: form.mobile,
           hostel_type: form.hostel_type,
           facilities: form.facilities,
           map_location: form.map_location,

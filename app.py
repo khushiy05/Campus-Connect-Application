@@ -3563,7 +3563,7 @@ def get_mess():
 
     # ---- Hostel Near Me ----
 def ensure_hostel_table():
-    """Creates dbo.Hostel on startup if it doesn't exist."""
+    """Creates dbo.Hostel on startup if it doesn't exist, and adds Mobile if missing."""
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -3577,9 +3577,18 @@ def ensure_hostel_table():
                 Facilities NVARCHAR(500) NULL,
                 MapLocation NVARCHAR(500) NOT NULL,
                 City NVARCHAR(100) NOT NULL,
+                Mobile NVARCHAR(15) NOT NULL DEFAULT '',
                 IsActive BIT NOT NULL DEFAULT 1,
                 CreatedOn DATETIME NOT NULL DEFAULT GETDATE()
             )
+        """)
+        conn.commit()
+        cursor.execute("""
+            IF NOT EXISTS (
+                SELECT 1 FROM sys.columns
+                WHERE Name = N'Mobile' AND Object_ID = Object_ID(N'dbo.Hostel')
+            )
+            ALTER TABLE dbo.Hostel ADD Mobile NVARCHAR(15) NOT NULL DEFAULT ''
         """)
         conn.commit()
         cursor.close()
@@ -3601,19 +3610,22 @@ def requires_admin(f):
 
 
 def _hostel_fields(data):
-    """Returns (values, error). values = name, address, type, facilities, map, city."""
+    """Returns (values, error). values = name, address, type, facilities, map, city, mobile."""
     name = (data.get('name') or '').strip()
     address = (data.get('address') or '').strip()
     city = (data.get('city') or '').strip()
+    mobile = (data.get('mobile') or '').strip()
     map_location = (data.get('map_location') or '').strip()
     hostel_type = (data.get('hostel_type') or '').strip().capitalize()
     facilities = (data.get('facilities') or '').strip() or None
 
     if not name or not address or not city or not map_location:
         return None, "Name, address, city and map location are required."
+    if not (mobile.isdigit() and len(mobile) == 10):
+        return None, "Enter a valid 10-digit mobile number."
     if hostel_type not in ('Big', 'Small'):
         return None, "Type must be Big or Small."
-    return (name, address, hostel_type, facilities, map_location, city), None
+    return (name, address, hostel_type, facilities, map_location, city, mobile), None
 
 
 @app.route('/api/hostel', methods=['POST'])
@@ -3627,8 +3639,8 @@ def add_hostel():
         cursor = conn.cursor()
         cursor.execute(
             """INSERT INTO dbo.Hostel
-               (Name, Address, HostelType, Facilities, MapLocation, City)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+               (Name, Address, HostelType, Facilities, MapLocation, City, Mobile)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             vals
         )
         conn.commit()
@@ -3647,7 +3659,7 @@ def get_hostel():
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute(
-            """SELECT Id, Name, Address, HostelType, Facilities, MapLocation, City
+            """SELECT Id, Name, Address, HostelType, Facilities, MapLocation, City, Mobile
                FROM dbo.Hostel WHERE IsActive = 1 ORDER BY Id DESC"""
         )
         rows = cursor.fetchall()
@@ -3657,7 +3669,7 @@ def get_hostel():
         data = [{
             "id": r.Id, "name": r.Name, "address": r.Address,
             "hostel_type": r.HostelType, "facilities": r.Facilities or "",
-            "map_location": r.MapLocation, "city": r.City,
+            "map_location": r.MapLocation, "city": r.City, "mobile": r.Mobile or "",
         } for r in rows]
         return {"success": True, "data": data}, 200
     except Exception as e:
@@ -3676,7 +3688,8 @@ def update_hostel(hostel_id):
         cursor = conn.cursor()
         cursor.execute(
             """UPDATE dbo.Hostel
-               SET Name = ?, Address = ?, HostelType = ?, Facilities = ?, MapLocation = ?, City = ?
+               SET Name = ?, Address = ?, HostelType = ?, Facilities = ?,
+                   MapLocation = ?, City = ?, Mobile = ?
                WHERE Id = ?""",
             (*vals, hostel_id)
         )

@@ -60,7 +60,16 @@
             </span>
           </div>
 
+          <p v-if="h.mobile" class="mt-4 text-sm text-gray-600 dark:text-gray-400">Mobile: {{ h.mobile }}</p>
+
           <div class="mt-5 flex gap-3">
+            <a
+              v-if="h.mobile"
+              :href="`tel:${h.mobile}`"
+              class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+            >
+              Call
+            </a>
             <a
               :href="directionsHref(h)"
               target="_blank"
