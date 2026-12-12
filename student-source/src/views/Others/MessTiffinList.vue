@@ -3,7 +3,7 @@
     <PageBreadcrumb :pageTitle="currentPageTitle" />
 
     <div class="mx-auto max-w-6xl py-6">
-      <!-- Search + city filter + Near me -->
+      <!-- Search + Near me -->
       <div class="mb-6 flex flex-col gap-3 md:flex-row">
         <input
           v-model="search"
@@ -11,13 +11,6 @@
           placeholder="Search by mess name..."
           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
         />
-        <select
-          v-model="selectedCity"
-          class="h-11 rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 md:w-56"
-        >
-          <option value="">All cities</option>
-          <option v-for="c in cities" :key="c" :value="c">{{ c }}</option>
-        </select>
         <button
           type="button"
           :disabled="locating"
@@ -103,7 +96,6 @@ const list = ref([]);
 const loading = ref(true);
 const error = ref("");
 const search = ref("");
-const selectedCity = ref("");
 
 const userLoc = ref(null);
 const locating = ref(false);
@@ -161,17 +153,11 @@ const findNearMe = () => {
   );
 };
 
-const cities = computed(() =>
-  [...new Set(list.value.map((m) => m.city).filter(Boolean))].sort()
-);
-
 const filtered = computed(() => {
   const result = list.value
-    .filter((m) => {
-      const matchName = m.name.toLowerCase().includes(search.value.trim().toLowerCase());
-      const matchCity = !selectedCity.value || m.city === selectedCity.value;
-      return matchName && matchCity;
-    })
+    .filter((m) =>
+      m.name.toLowerCase().includes(search.value.trim().toLowerCase())
+    )
     .map((m) => {
       const c = parseCoords(m.map_location);
       const distance = c && userLoc.value ? distanceKm(userLoc.value, c) : null;

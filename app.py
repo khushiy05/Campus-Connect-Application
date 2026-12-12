@@ -3560,6 +3560,157 @@ def get_mess():
         return {"success": False, "error": str(e)}, 500
     
     
+
+    # ---- Hostel Near Me ----
+def ensure_hostel_table():
+    """Creates dbo.Hostel on startup if it doesn't exist."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='Hostel' AND xtype='U')
+            CREATE TABLE dbo.Hostel (
+                Id INT IDENTITY(1,1) PRIMARY KEY,
+                Name NVARCHAR(150) NOT NULL,
+                Address NVARCHAR(300) NOT NULL,
+                HostelType NVARCHAR(10) NOT NULL,
+                Facilities NVARCHAR(500) NULL,
+                MapLocation NVARCHAR(500) NOT NULL,
+                City NVARCHAR(100) NOT NULL,
+                IsActive BIT NOT NULL DEFAULT 1,
+                CreatedOn DATETIME NOT NULL DEFAULT GETDATE()
+            )
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure Hostel table:", e)
+
+
+ensure_hostel_table()
+
+
+def requires_admin(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if (session.get('role') or '').lower() != 'admin':
+            return {"success": False, "error": "Not logged in."}, 401
+        return f(*args, **kwargs)
+    return decorated
+
+
+def _hostel_fields(data):
+    """Returns (values, error). values = name, address, type, facilities, map, city."""
+    name = (data.get('name') or '').strip()
+    address = (data.get('address') or '').strip()
+    city = (data.get('city') or '').strip()
+    map_location = (data.get('map_location') or '').strip()
+    hostel_type = (data.get('hostel_type') or '').strip().capitalize()
+    facilities = (data.get('facilities') or '').strip() or None
+
+    if not name or not address or not city or not map_location:
+        return None, "Name, address, city and map location are required."
+    if hostel_type not in ('Big', 'Small'):
+        return None, "Type must be Big or Small."
+    return (name, address, hostel_type, facilities, map_location, city), None
+
+
+@app.route('/api/hostel', methods=['POST'])
+@requires_admin
+def add_hostel():
+    vals, err = _hostel_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO dbo.Hostel
+               (Name, Address, HostelType, Facilities, MapLocation, City)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            vals
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/hostel', methods=['GET'])
+@requires_student_or_admin
+def get_hostel():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT Id, Name, Address, HostelType, Facilities, MapLocation, City
+               FROM dbo.Hostel WHERE IsActive = 1 ORDER BY Id DESC"""
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [{
+            "id": r.Id, "name": r.Name, "address": r.Address,
+            "hostel_type": r.HostelType, "facilities": r.Facilities or "",
+            "map_location": r.MapLocation, "city": r.City,
+        } for r in rows]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/hostel/<int:hostel_id>', methods=['PUT'])
+@requires_admin
+def update_hostel(hostel_id):
+    vals, err = _hostel_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """UPDATE dbo.Hostel
+               SET Name = ?, Address = ?, HostelType = ?, Facilities = ?, MapLocation = ?, City = ?
+               WHERE Id = ?""",
+            (*vals, hostel_id)
+        )
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Hostel not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/hostel/<int:hostel_id>', methods=['DELETE'])
+@requires_admin
+def delete_hostel(hostel_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dbo.Hostel WHERE Id = ?", (hostel_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if deleted == 0:
+            return {"success": False, "error": "Hostel not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+    
 if __name__ == '__main__':
     app.run(debug=True)
     
