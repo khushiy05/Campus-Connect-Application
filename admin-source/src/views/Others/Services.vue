@@ -87,6 +87,7 @@ const services = [
     tag1: { label: "Google Maps", icon: icons.pin },
     tag2: "Open Hours",
     description: "Find the nearest library along with its timings and availability.",
+    to: "/library-locator",
   },
   {
     title: "Vehicle Rental",
@@ -99,7 +100,6 @@ const services = [
     tag1: { label: "Verified Students", icon: icons.users },
     tag2: "Secure",
     description: "Chat safely with approved students — only genuine connections.",
-    to: "/chatbook",
   },
   {
     title: "Mentors",

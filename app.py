@@ -3723,6 +3723,307 @@ def delete_hostel(hostel_id):
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
+# ---- Library Locator ----
+def ensure_library_table():
+    """Creates dbo.Library on startup if it doesn't exist."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='Library' AND xtype='U')
+            CREATE TABLE dbo.Library (
+                Id INT IDENTITY(1,1) PRIMARY KEY,
+                Name NVARCHAR(150) NOT NULL,
+                Email NVARCHAR(150) NULL,
+                Mobile NVARCHAR(15) NOT NULL,
+                City NVARCHAR(100) NOT NULL,
+                MapLocation NVARCHAR(500) NOT NULL,
+                Capacity INT NOT NULL,
+                IsActive BIT NOT NULL DEFAULT 1,
+                CreatedOn DATETIME NOT NULL DEFAULT GETDATE()
+            )
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure Library table:", e)
+
+
+ensure_library_table()
+
+
+def _library_fields(data):
+    """Returns (values, error). values = name, email, mobile, city, map, capacity."""
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip() or None
+    mobile = (data.get('mobile') or '').strip()
+    city = (data.get('city') or '').strip()
+    map_location = (data.get('map_location') or '').strip()
+
+    if not name or not city or not map_location:
+        return None, "Name, city and map location are required."
+    if not (mobile.isdigit() and len(mobile) == 10):
+        return None, "Enter a valid 10-digit mobile number."
+    try:
+        capacity = int(data.get('capacity'))
+        if capacity < 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        return None, "Capacity must be a whole number."
+    return (name, email, mobile, city, map_location, capacity), None
+
+
+@app.route('/api/library', methods=['POST'])
+@requires_admin
+def add_library():
+    vals, err = _library_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO dbo.Library
+               (Name, Email, Mobile, City, MapLocation, Capacity)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            vals
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/library', methods=['GET'])
+@requires_student_or_admin
+def get_library():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT Id, Name, Email, Mobile, City, MapLocation, Capacity
+               FROM dbo.Library WHERE IsActive = 1 ORDER BY Id DESC"""
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [{
+            "id": r.Id, "name": r.Name, "email": r.Email or "", "mobile": r.Mobile,
+            "city": r.City, "map_location": r.MapLocation, "capacity": r.Capacity,
+        } for r in rows]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/library/<int:library_id>', methods=['PUT'])
+@requires_admin
+def update_library(library_id):
+    vals, err = _library_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """UPDATE dbo.Library
+               SET Name = ?, Email = ?, Mobile = ?, City = ?, MapLocation = ?, Capacity = ?
+               WHERE Id = ?""",
+            (*vals, library_id)
+        )
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Library not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/library/<int:library_id>', methods=['DELETE'])
+@requires_admin
+def delete_library(library_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dbo.Library WHERE Id = ?", (library_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if deleted == 0:
+            return {"success": False, "error": "Library not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+# ---- Vehicle Rental ----
+VEHICLE_TYPES = ('Cycle', 'Scooter', 'Bike', 'Car')
+
+
+def ensure_vehicle_table():
+    """Creates dbo.VehicleRental on startup if it doesn't exist."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='VehicleRental' AND xtype='U')
+            CREATE TABLE dbo.VehicleRental (
+                Id INT IDENTITY(1,1) PRIMARY KEY,
+                Name NVARCHAR(150) NOT NULL,
+                Email NVARCHAR(150) NULL,
+                Mobile NVARCHAR(15) NOT NULL,
+                VehicleTypes NVARCHAR(200) NOT NULL,
+                RatePerHour DECIMAL(10,2) NOT NULL,
+                City NVARCHAR(100) NOT NULL,
+                MapLocation NVARCHAR(500) NOT NULL,
+                IsActive BIT NOT NULL DEFAULT 1,
+                CreatedOn DATETIME NOT NULL DEFAULT GETDATE()
+            )
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure VehicleRental table:", e)
+
+
+ensure_vehicle_table()
+
+
+def _vehicle_fields(data):
+    """Returns (values, error). values = name, email, mobile, types, rate, city, map."""
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip() or None
+    mobile = (data.get('mobile') or '').strip()
+    city = (data.get('city') or '').strip()
+    map_location = (data.get('map_location') or '').strip()
+    raw_types = data.get('vehicle_types') or ''
+    if isinstance(raw_types, list):
+        raw_types = ','.join(raw_types)
+    types = [t.strip().capitalize() for t in raw_types.split(',') if t.strip()]
+
+    if not name or not city or not map_location:
+        return None, "Name, city and map location are required."
+    if not (mobile.isdigit() and len(mobile) == 10):
+        return None, "Enter a valid 10-digit mobile number."
+    if not types or any(t not in VEHICLE_TYPES for t in types):
+        return None, "Choose at least one valid vehicle type."
+    try:
+        rate = float(data.get('rate_per_hour'))
+        if rate < 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        return None, "Rate per hour must be a positive number."
+    return (name, email, mobile, ", ".join(types), rate, city, map_location), None
+
+
+@app.route('/api/vehicle', methods=['POST'])
+@requires_admin
+def add_vehicle():
+    vals, err = _vehicle_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO dbo.VehicleRental
+               (Name, Email, Mobile, VehicleTypes, RatePerHour, City, MapLocation)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            vals
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return {"success": True}, 201
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/vehicle', methods=['GET'])
+@requires_student_or_admin
+def get_vehicle():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT Id, Name, Email, Mobile, VehicleTypes, RatePerHour, City, MapLocation
+               FROM dbo.VehicleRental WHERE IsActive = 1 ORDER BY Id DESC"""
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        data = [{
+            "id": r.Id, "name": r.Name, "email": r.Email or "", "mobile": r.Mobile,
+            "vehicle_types": r.VehicleTypes, "rate_per_hour": float(r.RatePerHour),
+            "city": r.City, "map_location": r.MapLocation,
+        } for r in rows]
+        return {"success": True, "data": data}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/vehicle/<int:vehicle_id>', methods=['PUT'])
+@requires_admin
+def update_vehicle(vehicle_id):
+    vals, err = _vehicle_fields(request.get_json(silent=True) or {})
+    if err:
+        return {"success": False, "error": err}, 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """UPDATE dbo.VehicleRental
+               SET Name = ?, Email = ?, Mobile = ?, VehicleTypes = ?, RatePerHour = ?,
+                   City = ?, MapLocation = ?
+               WHERE Id = ?""",
+            (*vals, vehicle_id)
+        )
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Vehicle rental not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+
+@app.route('/api/vehicle/<int:vehicle_id>', methods=['DELETE'])
+@requires_admin
+def delete_vehicle(vehicle_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dbo.VehicleRental WHERE Id = ?", (vehicle_id,))
+        conn.commit()
+        deleted = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if deleted == 0:
+            return {"success": False, "error": "Vehicle rental not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+    
     
 if __name__ == '__main__':
     app.run(debug=True)

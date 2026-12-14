@@ -50,12 +50,28 @@ const router = createRouter({
         title: 'Mess & Tiffin Finder',
       },
     },
-        {
+    {
       path: '/hostel-near-me',
       name: 'Hostel Near Me',
       component: () => import('../views/Others/HostelAdmin.vue'),
       meta: {
         title: 'Hostel Near Me',
+      },
+    },
+        {
+      path: '/library-locator',
+      name: 'Library Locator',
+      component: () => import('../views/Others/LibraryAdmin.vue'),
+      meta: {
+        title: 'Library Locator',
+      },
+    },
+    {
+      path: '/vehicle-rental',
+      name: 'Vehicle Rental',
+      component: () => import('../views/Others/VehicleAdmin.vue'),
+      meta: {
+        title: 'Vehicle Rental',
       },
     },
     {
