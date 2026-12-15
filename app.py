@@ -3772,7 +3772,6 @@ def _library_fields(data):
 
 
 @app.route('/api/library', methods=['POST'])
-@requires_admin
 def add_library():
     vals, err = _library_fields(request.get_json(silent=True) or {})
     if err:
@@ -3820,7 +3819,6 @@ def get_library():
 
 
 @app.route('/api/library/<int:library_id>', methods=['PUT'])
-@requires_admin
 def update_library(library_id):
     vals, err = _library_fields(request.get_json(silent=True) or {})
     if err:
@@ -3847,7 +3845,6 @@ def update_library(library_id):
 
 
 @app.route('/api/library/<int:library_id>', methods=['DELETE'])
-@requires_admin
 def delete_library(library_id):
     try:
         conn = get_db_connection()
@@ -3927,7 +3924,6 @@ def _vehicle_fields(data):
 
 
 @app.route('/api/vehicle', methods=['POST'])
-@requires_admin
 def add_vehicle():
     vals, err = _vehicle_fields(request.get_json(silent=True) or {})
     if err:
@@ -3976,7 +3972,6 @@ def get_vehicle():
 
 
 @app.route('/api/vehicle/<int:vehicle_id>', methods=['PUT'])
-@requires_admin
 def update_vehicle(vehicle_id):
     vals, err = _vehicle_fields(request.get_json(silent=True) or {})
     if err:
@@ -4002,9 +3997,7 @@ def update_vehicle(vehicle_id):
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
-
 @app.route('/api/vehicle/<int:vehicle_id>', methods=['DELETE'])
-@requires_admin
 def delete_vehicle(vehicle_id):
     try:
         conn = get_db_connection()
@@ -4020,7 +4013,6 @@ def delete_vehicle(vehicle_id):
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-
     
 if __name__ == '__main__':
     app.run(debug=True)
