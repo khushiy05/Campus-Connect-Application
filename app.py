@@ -4023,8 +4023,7 @@ def delete_vehicle(vehicle_id):
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-    
+
     
 if __name__ == '__main__':
     app.run(debug=True)
-    

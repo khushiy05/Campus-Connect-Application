@@ -94,6 +94,7 @@ const services = [
     tag1: { label: "Available Vehicles", icon: icons.car, stroke: true },
     tag2: "24/7 Service",
     description: "Rent vehicles for your transportation needs around campus.",
+    to: "/vehicle-rental",
   },
   {
     title: "Verified Chat",
