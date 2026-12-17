@@ -168,19 +168,29 @@ async function updateStatus(id, action) {
     });
     const data = await res.json();
 
-    if (data.success) {
-      const row = experts.value.find((r) => r.ID === id);
-      if (row) {
-        if (action === "approve") {
-          row.Approved = true;
-          row.Blocked = false;
-        } else if (action === "block") {
-          row.Blocked = true;
-        } else if (action === "unblock") {
-          row.Blocked = false;
-        }
-      }
-    } else {
+if (data.success) {
+  const row = experts.value.find((r) => r.ID === id);
+  if (row) {
+    if (action === "approve") {
+      row.Approved = true;
+      row.Blocked = false;
+    } else if (action === "block") {
+      row.Blocked = true;
+    } else if (action === "unblock") {
+      row.Blocked = false;
+    }
+  }
+
+  // Show email status after approval
+  if (action === "approve") {
+    alert(
+      data.email_sent === false
+        ? "Approved, but the email could not be sent. Check the server logs."
+        : "Approved. Login details have been emailed."
+    );
+  }
+
+} else {
       alert(data.error || `Failed to ${action} expert.`);
     }
   } catch (e) {

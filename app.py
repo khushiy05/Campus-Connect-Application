@@ -204,10 +204,10 @@ def send_expert_login_email(to_email, name, password):
                         </tr>
                         <tr>
                             <td style="padding: 40px;">
-                                <h2 style="color:#2d2d3a; margin-top:0;">Welcome aboard, {name}!</h2>
+                                <h2 style="color:#2d2d3a; margin-top:0;">Congratulations {name}, you are approved!</h2>
                                 <p style="color:#555555; font-size:15px; line-height:1.6;">
-                                    You've been added as an expert on <strong>CampusConnect AI</strong>.
-                                    Your account is ready &mdash; here are your login details:
+                                    Your expert registration on <strong>CampusConnect AI</strong> has been approved by the admin.
+                                    Use the login details below to log in:
                                 </p>
                                 <table cellpadding="0" cellspacing="0" style="margin: 25px 0; width:100%; background:#f9f9fb; border-radius:8px;">
                                     <tr>
@@ -253,7 +253,7 @@ def send_expert_login_email(to_email, name, password):
     """
 
     msg = MIMEText(html_body, 'html')
-    msg['Subject'] = 'Your CampusConnect AI Expert Login Details'
+    msg['Subject'] = 'Your CampusConnect AI expert account is approved'
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
@@ -3355,12 +3355,14 @@ def approve_expert(expert_id):
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
+    email_sent = True
     try:
         send_expert_login_email(ex.Email, ex.Name, new_password)
     except Exception as e:
+        email_sent = False
         print("EMAIL ERROR:", e)  # approval already saved; email is best-effort
 
-    return {"success": True}, 200
+    return {"success": True, "email_sent": email_sent}, 200
 
 
 def _set_expert_blocked(expert_id, value):
