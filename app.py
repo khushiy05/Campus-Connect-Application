@@ -769,6 +769,7 @@ def login_student():
 
     A college / student may only get in once an admin has approved it in the
     admin panel (Approved = 1) and hasn't blocked it (Blocked = 0).
+    An expert likewise needs Expertdb.Approved = 1.
     """
     data = request.get_json()
 
@@ -850,6 +851,17 @@ def login_student():
                 }, 200
 
             if role == "expert":
+                # Expert must be approved by the admin first
+                cursor.execute("SELECT Approved FROM Expertdb WHERE Email = ?", (email,))
+                ex_row = cursor.fetchone()
+                if not ex_row or not ex_row.Approved:
+                    cursor.close()
+                    conn.close()
+                    return {
+                        "success": False,
+                        "error": "Your registration is still awaiting admin approval."
+                    }, 403
+
                 session['logged_in'] = True
                 session['user_email'] = row.email
                 session['role'] = row.role
@@ -1284,6 +1296,9 @@ def get_experts():
 
 @app.route('/api/experts', methods=['POST'])
 def add_expert():
+    """Expert registration. The login account and password email are NOT
+    created here any more - that happens when the admin approves the
+    expert (see approve_expert)."""
     name = request.form.get('name')
     email = request.form.get('email')
     mobile = request.form.get('mobile')
@@ -1308,8 +1323,6 @@ def add_expert():
         photo_filename = secure_filename(f"{mobile}_{photo.filename}")
         photo.save(os.path.join(UPLOAD_FOLDER, photo_filename))
 
-    generated_password = generate_random_password()
-
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -1323,29 +1336,12 @@ def add_expert():
              plan_type, amount, transaction_id, payment_date, expiry_date)
         )
 
-        # Only create login credentials if this email doesn't already have an account
-        cursor.execute("SELECT 1 FROM logindb WHERE email = ?", (email,))
-        already_has_login = cursor.fetchone() is not None
-
-        if not already_has_login:
-            cursor.execute(
-                "INSERT INTO logindb (email, password, role) VALUES (?, ?, ?)",
-                (email, generate_password_hash(generated_password), 'expert')
-            )
-
         conn.commit()
         cursor.close()
         conn.close()
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-
-    if not already_has_login:
-        try:
-            send_expert_login_email(email, name, generated_password)
-        except Exception as e:
-            print("EMAIL ERROR:", e)
-            # Expert + login were still created; email delivery is best-effort
 
     return {"success": True}, 201
 
@@ -3279,7 +3275,7 @@ def expert_dashboard_counts():
         return {"success": False, "error": str(e)}, 500
 
 # ============================================================
-# EXPERT PANEL (admin): block / unblock experts
+# EXPERT PANEL (admin): approve / block / unblock experts
 # ============================================================
 
 def ensure_expert_blocked_column():
@@ -3302,6 +3298,69 @@ def ensure_expert_blocked_column():
 
 
 ensure_expert_blocked_column()
+
+
+def ensure_expert_approved_column():
+    """Adds Approved column to Expertdb if missing (auto-migration)."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            IF NOT EXISTS (
+                SELECT 1 FROM sys.columns
+                WHERE Name = N'Approved' AND Object_ID = Object_ID(N'Expertdb')
+            )
+            ALTER TABLE Expertdb ADD Approved BIT NOT NULL DEFAULT 0
+        """)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure Expertdb Approved column:", e)
+
+
+ensure_expert_approved_column()
+
+
+@app.route('/api/experts/<int:expert_id>/approve', methods=['PUT'])
+def approve_expert(expert_id):
+    """Approves an expert, creates/refreshes their login and emails the password."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT Name, Email FROM Expertdb WHERE ID = ?", (expert_id,))
+        ex = cursor.fetchone()
+        if not ex:
+            cursor.close()
+            conn.close()
+            return {"success": False, "error": "Expert not found."}, 404
+
+        cursor.execute("UPDATE Expertdb SET Approved = 1, Blocked = 0 WHERE ID = ?", (expert_id,))
+
+        new_password = generate_random_password()
+        hashed = generate_password_hash(new_password)
+        cursor.execute(
+            "UPDATE logindb SET password = ? WHERE email = ? AND role = 'expert'",
+            (hashed, ex.Email)
+        )
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "INSERT INTO logindb (email, password, role) VALUES (?, ?, 'expert')",
+                (ex.Email, hashed)
+            )
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+    try:
+        send_expert_login_email(ex.Email, ex.Name, new_password)
+    except Exception as e:
+        print("EMAIL ERROR:", e)  # approval already saved; email is best-effort
+
+    return {"success": True}, 200
 
 
 def _set_expert_blocked(expert_id, value):
@@ -3558,10 +3617,9 @@ def get_mess():
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-    
-    
 
-    # ---- Hostel Near Me ----
+
+# ---- Hostel Near Me ----
 def ensure_hostel_table():
     """Creates dbo.Hostel on startup if it doesn't exist, and adds Mobile if missing."""
     try:
@@ -4013,6 +4071,7 @@ def delete_vehicle(vehicle_id):
     except Exception as e:
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
-    
+
+
 if __name__ == '__main__':
     app.run(debug=True)
