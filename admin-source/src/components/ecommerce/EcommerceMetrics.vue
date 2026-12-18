@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 md:gap-6">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 md:gap-6">
 
     <!-- ENQUIRY BOX -->
     <div
@@ -102,6 +102,41 @@
     </div>
 
 
+    <!-- EXPERT PANEL BOX -->
+    <div
+      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6"
+    >
+      <div
+        class="flex items-center justify-center w-12 h-12 bg-gray-100 rounded-xl dark:bg-gray-800"
+      >
+        <!-- User-check icon -->
+        <svg
+          class="text-gray-800 dark:text-white/90"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M2.5 20C2.5 16.9 5.4 14.5 9 14.5C10.2 14.5 11.3 14.8 12.3 15.2" />
+          <path d="M15 18L17 20L21.5 15.5" />
+        </svg>
+      </div>
+
+      <div class="mt-5">
+        <span class="text-sm text-gray-500 dark:text-gray-400">Expert Panel</span>
+        <h4 class="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
+          {{ expertCount }}
+        </h4>
+      </div>
+    </div>
+
+
     <!-- NEWS BOX -->
     <div
       class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6"
@@ -147,6 +182,7 @@ const API_BASE = "http://127.0.0.1:5000";
 const enquiryCount = ref(0);
 const registrationCount = ref(0);
 const studentCount = ref(0);
+const expertCount = ref(0);
 const newsCount = ref(0);
 
 // Fetches a list endpoint and returns its length (0 on any failure)
@@ -162,16 +198,18 @@ const getCount = async (path) => {
 };
 
 onMounted(async () => {
-  const [enquiries, registrations, students, news] = await Promise.all([
+  const [enquiries, registrations, students, experts, news] = await Promise.all([
     getCount("/api/enquiries"),
     getCount("/api/registrations"),
-    getCount("/api/students"), // <-- change to your student list endpoint
+    getCount("/api/students"),
+    getCount("/api/experts"),
     getCount("/api/news"),
   ]);
 
   enquiryCount.value = enquiries;
   registrationCount.value = registrations;
   studentCount.value = students;
+  expertCount.value = experts;
   newsCount.value = news;
 });
 </script>
