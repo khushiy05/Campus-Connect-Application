@@ -279,20 +279,28 @@ async function submitForm() {
   Object.entries(form.value).forEach(([key, val]) => fd.append(key, val));
   if (photoFile.value) fd.append("photo", photoFile.value);
 
-  const res = await fetch(`${API_BASE}/api/experts`, { method: "POST", body: fd });
+    const res = await fetch(`${API_BASE}/api/experts`, {
+    method: "POST",
+    body: fd,
+    credentials: "include", // sends the admin session so the server knows it's the admin
+  });
   const data = await res.json();
 
   if (data.success) {
-    alert("Expert added");
-    form.value = emptyForm();
-    citySearch.value = "";
-    showCityDropdown.value = false;
-    photoFile.value = null;
-    showTable.value = true; // show the table so the new entry is visible right away
-    fetchExperts();
+  if (data.email_sent !== false) {
+    alert("Expert added and approved. Login password sent to their email.");
   } else {
-    alert(data.error || "Something went wrong");
+    alert("Expert added and approved, but the login email could not be sent. Check the server logs.");
   }
+  form.value = emptyForm();
+  citySearch.value = "";
+  showCityDropdown.value = false;
+  photoFile.value = null;
+  showTable.value = true;
+  fetchExperts();
+} else {
+  alert(data.error || "Something went wrong");
+}
 }
 
 async function deleteExpert(id) {

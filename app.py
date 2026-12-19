@@ -55,8 +55,8 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
 
 # Where each role lands after a successful login.
-ADMIN_DASHBOARD_URL = os.environ.get("ADMIN_DASHBOARD_URL", "/admin/" if IS_PROD else "http://localhost:5173/")
-CAMPUS_DASHBOARD_URL = os.environ.get("CAMPUS_DASHBOARD_URL", "/campus/" if IS_PROD else "http://localhost:5174/")
+ADMIN_DASHBOARD_URL = os.environ.get("ADMIN_DASHBOARD_URL", "/admin/" if IS_PROD else "http://127.0.0.1:5173/")
+CAMPUS_DASHBOARD_URL = os.environ.get("CAMPUS_DASHBOARD_URL", "/campus/" if IS_PROD else "http://127.0.0.1:5174/")
 # NOTE: use 127.0.0.1 (same host as the Flask API on :5000) so the session
 # cookie is sent from the student panel. localhost vs 127.0.0.1 = different site.
 STUDENT_DASHBOARD_URL = os.environ.get("STUDENT_DASHBOARD_URL", "/student/" if IS_PROD else "http://127.0.0.1:5175/")
@@ -75,6 +75,19 @@ def get_db_connection():
         "TrustServerCertificate=yes;"
     )
     return conn
+
+def smtp_send(to_email, msg):
+    """Sends a prepared message via Gmail. Tries SSL (465) first, then STARTTLS (587)."""
+    try:
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=20) as server:
+            server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+            server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    except Exception as e1:
+        print("SMTP 465 failed, trying 587:", e1)
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=20) as server:
+            server.starttls()
+            server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+            server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
 
 def send_confirmation_email(to_email):
     html_body = """
@@ -174,10 +187,7 @@ def send_confirmation_email(to_email):
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 def generate_random_password(length=10):
@@ -257,10 +267,7 @@ def send_expert_login_email(to_email, name, password):
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 def send_campus_approved_email(to_email, name, college_name):
@@ -318,10 +325,7 @@ def send_campus_approved_email(to_email, name, college_name):
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 def send_invite_email(to_email, subject, message):
@@ -331,10 +335,7 @@ def send_invite_email(to_email, subject, message):
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 # ---- Basic Auth helpers ----
@@ -613,26 +614,17 @@ def send_invite():
     sent = []
     failed = []
 
-    try:
-        with smtplib.SMTP('smtp.gmail.com', 587) as server:
-            server.starttls()
-            server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-
-            for to_email in emails:
-                try:
-                    msg = MIMEText(message, 'plain')
-                    msg['Subject'] = subject or "CampusConnect AI"
-                    msg['From'] = EMAIL_SENDER
-                    msg['To'] = to_email
-                    server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
-                    sent.append(to_email)
-                except Exception as e:
-                    print("INVITE SEND ERROR for", to_email, ":", e)
-                    failed.append(to_email)
-    except Exception as e:
-        # Couldn't even connect/login to the SMTP server at all
-        print("SMTP CONNECTION ERROR:", e)
-        return {"success": False, "error": f"Could not connect to mail server: {e}"}, 500
+    for to_email in emails:
+        try:
+            msg = MIMEText(message, 'plain')
+            msg['Subject'] = subject or "CampusConnect AI"
+            msg['From'] = EMAIL_SENDER
+            msg['To'] = to_email
+            smtp_send(to_email, msg)
+            sent.append(to_email)
+        except Exception as e:
+            print("INVITE SEND ERROR for", to_email, ":", e)
+            failed.append(to_email)
 
     if failed and not sent:
         return {"success": False, "error": f"Failed to send to: {', '.join(failed)}"}, 500
@@ -1296,9 +1288,8 @@ def get_experts():
 
 @app.route('/api/experts', methods=['POST'])
 def add_expert():
-    """Expert registration. The login account and password email are NOT
-    created here any more - that happens when the admin approves the
-    expert (see approve_expert)."""
+    """Expert registration. Every expert is approved automatically:
+    login is created and the password is emailed right away."""
     name = request.form.get('name')
     email = request.form.get('email')
     mobile = request.form.get('mobile')
@@ -1307,6 +1298,8 @@ def add_expert():
         domain = request.form.get('domain_other')
     linkedin = request.form.get('linkedin')
     city = request.form.get('city')
+    role = request.form.get('role')
+    about = request.form.get('about')
     plan_type = request.form.get('plan_type', 'Yearly')
     amount = request.form.get('amount', 1200)
     transaction_id = request.form.get('transaction_id')
@@ -1327,14 +1320,48 @@ def add_expert():
         conn = get_db_connection()
         cursor = conn.cursor()
 
+        # Don't overwrite an admin/college/student account that already uses this email
+        cursor.execute("SELECT role FROM logindb WHERE email = ?", (email,))
+        existing = cursor.fetchone()
+        if existing and (existing.role or '').lower() != 'expert':
+            cursor.close()
+            conn.close()
+            return {"success": False, "error": "This email is already used by another account."}, 409
+
+        cursor.execute("SELECT 1 FROM collegedb WHERE Email = ?", (email,))
+        if cursor.fetchone():
+            cursor.close()
+            conn.close()
+            return {"success": False, "error": "This email is already used by a campus account."}, 409
+
+        cursor.execute("SELECT 1 FROM studentdb WHERE Email = ?", (email,))
+        if cursor.fetchone():
+            cursor.close()
+            conn.close()
+            return {"success": False, "error": "This email is already used by a student account."}, 409
+
         cursor.execute(
             """INSERT INTO Expertdb
                (Name, Email, Mobile, Domain, LinkedinURL, Photo, City,
-                PlanType, Amount, TransactionID, PaymentDate, ExpiryDate)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                PlanType, Amount, TransactionID, PaymentDate, ExpiryDate,
+                Approved, Role, About)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
             (name, email, mobile, domain, linkedin, photo_filename, city,
-             plan_type, amount, transaction_id, payment_date, expiry_date)
+             plan_type, amount, transaction_id, payment_date, expiry_date,
+             role, about)
         )
+
+        new_password = generate_random_password()
+        hashed = generate_password_hash(new_password)
+        cursor.execute(
+            "UPDATE logindb SET password = ? WHERE email = ? AND role = 'expert'",
+            (hashed, email)
+        )
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "INSERT INTO logindb (email, password, role) VALUES (?, ?, 'expert')",
+                (email, hashed)
+            )
 
         conn.commit()
         cursor.close()
@@ -1343,7 +1370,14 @@ def add_expert():
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
-    return {"success": True}, 201
+    email_sent = True
+    try:
+        send_expert_login_email(email, name, new_password)
+    except Exception as e:
+        email_sent = False
+        print("EMAIL ERROR:", e)  # expert is saved and approved; email is best-effort
+
+    return {"success": True, "approved": True, "email_sent": email_sent}, 201
 
 
 @app.route('/expert/<int:expert_id>')
@@ -2120,10 +2154,7 @@ def send_student_approved_email(to_email, name):
     msg['Subject'] = 'Your CampusConnect AI student account is approved'
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 def student_login(email, password, next_url):
@@ -2797,10 +2828,7 @@ def send_otp_email(to_email, name, otp):
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
 
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 @app.route('/api/send-otp', methods=['POST'])
@@ -3025,10 +3053,7 @@ def send_reset_email(to_email, link):
     msg['Subject'] = 'Reset your CampusConnect AI password'
     msg['From'] = EMAIL_SENDER
     msg['To'] = to_email
-    with smtplib.SMTP('smtp.gmail.com', 587) as server:
-        server.starttls()
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
-        server.sendmail(EMAIL_SENDER, to_email, msg.as_string())
+    smtp_send(to_email, msg)
 
 
 @app.route('/forgot-password')
@@ -3320,6 +3345,27 @@ def ensure_expert_approved_column():
 
 
 ensure_expert_approved_column()
+def ensure_expert_role_about_columns():
+    """Adds Role / About columns to Expertdb if missing (auto-migration)."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        for col, typ in (("Role", "NVARCHAR(150)"), ("About", "NVARCHAR(MAX)")):
+            cursor.execute(f"""
+                IF NOT EXISTS (
+                    SELECT 1 FROM sys.columns
+                    WHERE Name = N'{col}' AND Object_ID = Object_ID(N'Expertdb')
+                )
+                ALTER TABLE Expertdb ADD {col} {typ} NULL
+            """)
+            conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print("Could not ensure Expertdb Role/About columns:", e)
+
+
+ensure_expert_role_about_columns()
 
 
 @app.route('/api/experts/<int:expert_id>/approve', methods=['PUT'])
