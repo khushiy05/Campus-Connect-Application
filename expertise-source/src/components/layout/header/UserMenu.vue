@@ -31,8 +31,6 @@
         <span class="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">{{ email }}</span>
       </div>
 
-      
-
       <button
         @click="signOut"
         class="mt-1 block w-full rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"

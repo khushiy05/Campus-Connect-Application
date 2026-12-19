@@ -2,7 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
     <div class="space-y-5 sm:space-y-6">
-      <ComponentCard title="Add Expertise">
+      <ComponentCard :title="editingId ? 'Edit Expertise' : 'Add Expertise'">
         <form @submit.prevent="submitForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-sm mb-1 text-gray-700 dark:text-gray-300">Name</label>
@@ -10,7 +10,7 @@
           </div>
           <div>
             <label class="block text-sm mb-1 text-gray-700 dark:text-gray-300">Email</label>
-            <input v-model="form.email" type="email" required class="w-full rounded-md border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 px-3 py-2 text-sm" />
+            <input v-model="form.email" type="email" required :readonly="!!editingId" class="w-full rounded-md border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 px-3 py-2 text-sm" :class="editingId ? 'bg-gray-50 dark:bg-gray-800' : ''" />
           </div>
           <div>
             <label class="block text-sm mb-1 text-gray-700 dark:text-gray-300">Mobile</label>
@@ -75,7 +75,7 @@
           </div>
           <div>
             <label class="block text-sm mb-1 text-gray-700 dark:text-gray-300">Photo</label>
-            <input type="file" @change="onPhotoChange" accept=".jpg,.jpeg,.png" class="w-full rounded-md border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 px-3 py-2 text-sm" />
+            <input ref="photoInput" type="file" @change="onPhotoChange" accept=".jpg,.jpeg,.png" class="w-full rounded-md border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 px-3 py-2 text-sm" />
           </div>
           <div class="sm:col-span-2">
             <label class="block text-sm mb-1 text-gray-700 dark:text-gray-300">About</label>
@@ -111,7 +111,10 @@
 
           <div class="sm:col-span-2 flex gap-3">
             <button type="submit" class="px-5 py-2 rounded-md bg-orange-500 text-white text-sm font-medium hover:bg-orange-600">
-              Submit
+              {{ editingId ? "Update" : "Submit" }}
+            </button>
+            <button v-if="editingId" type="button" @click="cancelEdit" class="px-5 py-2 rounded-md bg-gray-200 text-gray-800 text-sm font-medium hover:bg-gray-300">
+              Cancel
             </button>
             <button type="button" @click="showTable = !showTable" class="px-5 py-2 rounded-md bg-gray-700 text-white text-sm font-medium hover:bg-gray-800">
               {{ showTable ? "Hide" : "Show" }}
@@ -158,13 +161,18 @@
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.Amount }}</td>
                 <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ e.ExpiryDate }}</td>
                 <td class="px-4 py-3">
-                  <button
-                    @click="deleteExpert(e.ID)"
-                    :disabled="deletingId === e.ID"
-                    class="text-error-500 hover:text-error-600 text-sm font-medium disabled:opacity-50"
-                  >
-                    {{ deletingId === e.ID ? "Deleting..." : "Delete" }}
-                  </button>
+                  <div class="flex gap-3">
+                    <button @click="startEdit(e)" class="text-brand-500 hover:text-brand-600 text-sm font-medium">
+                      Edit
+                    </button>
+                    <button
+                      @click="deleteExpert(e.ID)"
+                      :disabled="deletingId === e.ID"
+                      class="text-error-500 hover:text-error-600 text-sm font-medium disabled:opacity-50"
+                    >
+                      {{ deletingId === e.ID ? "Deleting..." : "Delete" }}
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -200,16 +208,14 @@ const photoFile = ref(null);
 const experts = ref([]);
 const showTable = ref(false);
 const deletingId = ref(null);
+const editingId = ref(null);
+const photoInput = ref(null);
 
 // ---- City dropdown state (grouped by state) ----
-const citiesByState = ref({});   // raw { "State Name": ["City1", "City2", ...], ... } from /api/cities
-const citySearch = ref("");      // text shown in the City input
+const citiesByState = ref({});
+const citySearch = ref("");
 const showCityDropdown = ref(false);
 
-// Groups shown in the dropdown, filtered by whatever's typed in citySearch.
-// - No search text: show every state with all of its cities.
-// - Search text: keep a state's group if the state name matches, OR keep
-//   just the matching cities within a state whose name doesn't match.
 const filteredCityGroups = computed(() => {
   const query = citySearch.value.trim().toLowerCase();
   const states = Object.keys(citiesByState.value).sort();
@@ -251,7 +257,6 @@ async function fetchCities() {
   try {
     const res = await fetch(`${API_BASE}/api/cities`);
     const data = await res.json();
-    // /api/cities returns cities grouped by state, e.g. { "Andhra Pradesh": ["Adilabad", "Anantapur", ...], ... }
     citiesByState.value = data;
   } catch (e) {
     console.error("Failed to load cities:", e);
@@ -259,7 +264,7 @@ async function fetchCities() {
 }
 
 function onCityInput() {
-  form.value.city = citySearch.value; // keep the submitted value in sync with what's typed
+  form.value.city = citySearch.value;
   showCityDropdown.value = true;
 }
 
@@ -270,37 +275,82 @@ function pickCity(city) {
 }
 
 function hideCityDropdown() {
-  // small delay so the @mousedown on a suggestion fires before the list is hidden
   setTimeout(() => (showCityDropdown.value = false), 150);
 }
 
-async function submitForm() {
-  const fd = new FormData();
-  Object.entries(form.value).forEach(([key, val]) => fd.append(key, val));
-  if (photoFile.value) fd.append("photo", photoFile.value);
-
-    const res = await fetch(`${API_BASE}/api/experts`, {
-    method: "POST",
-    body: fd,
-    credentials: "include", // sends the admin session so the server knows it's the admin
-  });
-  const data = await res.json();
-
-  if (data.success) {
-  if (data.email_sent !== false) {
-    alert("Expert added and approved. Login password sent to their email.");
-  } else {
-    alert("Expert added and approved, but the login email could not be sent. Check the server logs.");
-  }
+// ---- Edit logic ----
+function resetForm() {
   form.value = emptyForm();
   citySearch.value = "";
   showCityDropdown.value = false;
   photoFile.value = null;
-  showTable.value = true;
-  fetchExperts();
-} else {
-  alert(data.error || "Something went wrong");
+  editingId.value = null;
+  if (photoInput.value) photoInput.value.value = "";
 }
+
+function startEdit(e) {
+  const known = ["Web Development", "AI/ML", "Data Science", "UI/UX Design"];
+  const isKnown = known.includes(e.Domain);
+
+  form.value = {
+    name: e.Name || "",
+    email: e.Email || "",
+    mobile: e.Mobile || "",
+    city: e.City || "",
+    domain_select: isKnown ? e.Domain : "Other",
+    domain_other: isKnown ? "" : (e.Domain || ""),
+    linkedin: e.LinkedinURL || "",
+    role: e.Role || "",
+    about: e.About || "",
+    plan_type: e.PlanType || "Yearly",
+    amount: e.Amount || 1200,
+    transaction_id: e.TransactionID || "",
+    payment_date: (e.PaymentDate || "").slice(0, 10),
+    expiry_date: (e.ExpiryDate || "").slice(0, 10),
+  };
+  citySearch.value = e.City || "";
+  photoFile.value = null;
+  editingId.value = e.ID;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelEdit() {
+  resetForm();
+}
+
+async function submitForm() {
+  const fd = new FormData();
+  Object.entries(form.value).forEach(([key, val]) => fd.append(key, val ?? ""));
+  if (photoFile.value) fd.append("photo", photoFile.value);
+
+  const isEdit = !!editingId.value;
+
+  try {
+    const res = await fetch(
+      isEdit ? `${API_BASE}/api/experts/${editingId.value}` : `${API_BASE}/api/experts`,
+      { method: isEdit ? "PUT" : "POST", body: fd, credentials: "include" }
+    );
+    const data = await res.json();
+
+    if (!data.success) {
+      alert(data.error || "Something went wrong");
+      return;
+    }
+
+    if (isEdit) {
+      alert("Expert updated successfully.");
+    } else if (data.email_sent !== false) {
+      alert("Expert added and approved. Login password sent to their email.");
+    } else {
+      alert("Expert added and approved, but the login email could not be sent. Check the server logs.");
+    }
+
+    resetForm();
+    showTable.value = true;
+    fetchExperts();
+  } catch (err) {
+    alert("Unable to connect to the server.");
+  }
 }
 
 async function deleteExpert(id) {

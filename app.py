@@ -4150,6 +4150,57 @@ def delete_vehicle(vehicle_id):
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
+@app.route('/api/experts/<int:expert_id>', methods=['PUT'])
+def update_expert(expert_id):
+    """Edit an expert's details. Email is not changed (it is the login id)."""
+    name = (request.form.get('name') or '').strip()
+    mobile = (request.form.get('mobile') or '').strip()
+    domain = request.form.get('domain_select')
+    if domain == 'Other':
+        domain = request.form.get('domain_other')
+    linkedin = request.form.get('linkedin') or None
+    city = request.form.get('city') or None
+    role = request.form.get('role') or None
+    about = request.form.get('about') or None
+    plan_type = request.form.get('plan_type', 'Yearly')
+    amount = request.form.get('amount', 1200)
+    transaction_id = request.form.get('transaction_id') or None
+    payment_date = request.form.get('payment_date') or None
+    expiry_date = request.form.get('expiry_date') or None
 
+    if not name or not mobile or not domain:
+        return {"success": False, "error": "Name, mobile and domain are required."}, 400
+
+    photo_filename = None
+    photo = request.files.get('photo')
+    if photo and photo.filename and allowed_file(photo.filename):
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        photo_filename = secure_filename(f"{mobile}_{photo.filename}")
+        photo.save(os.path.join(UPLOAD_FOLDER, photo_filename))
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        # COALESCE keeps the old photo when no new one is uploaded
+        cursor.execute(
+            """UPDATE Expertdb
+               SET Name = ?, Mobile = ?, Domain = ?, LinkedinURL = ?, City = ?,
+                   Role = ?, About = ?, PlanType = ?, Amount = ?, TransactionID = ?,
+                   PaymentDate = ?, ExpiryDate = ?, Photo = COALESCE(?, Photo)
+               WHERE ID = ?""",
+            (name, mobile, domain, linkedin, city, role, about, plan_type, amount,
+             transaction_id, payment_date, expiry_date, photo_filename, expert_id)
+        )
+        conn.commit()
+        updated = cursor.rowcount
+        cursor.close()
+        conn.close()
+        if updated == 0:
+            return {"success": False, "error": "Expert not found."}, 404
+        return {"success": True}, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+    
 if __name__ == '__main__':
     app.run(debug=True)
