@@ -31,13 +31,7 @@
         <span class="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">{{ email }}</span>
       </div>
 
-      <router-link
-        to="/profile"
-        @click="closeDropdown"
-        class="block rounded-lg px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
-      >
-        Profile
-      </router-link>
+      
 
       <button
         @click="signOut"
@@ -53,7 +47,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const API_BASE = 'http://127.0.0.1:5000'
-const CACHE_KEY = 'student_cache'
+const CACHE_KEY = 'expert_cache'
 
 const readCache = () => {
   try {
@@ -65,33 +59,36 @@ const readCache = () => {
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref(null)
-const user = ref(readCache()) // starts with cached name, so no flash on refresh
+const user = ref(readCache())
 const loaded = ref(false)
 
-// Loads the logged-in student from the Flask session cookie
+// Loads the logged-in expert from the Flask session cookie
 const loadUser = async () => {
   try {
-    const res = await fetch(`${API_BASE}/api/student/session`, {
+    const res = await fetch(`${API_BASE}/api/expert/me`, {
       credentials: 'include',
     })
     const data = await res.json()
 
-    if (data.success && data.logged_in) {
-      user.value = { name: data.name, email: data.email, photo: data.photo }
+    if (data.success) {
+      user.value = {
+        name: data.data.name,
+        email: data.data.email,
+        photo: data.data.photo_url,
+      }
       sessionStorage.setItem(CACHE_KEY, JSON.stringify(user.value))
     } else {
       user.value = {}
       sessionStorage.removeItem(CACHE_KEY)
     }
   } catch (error) {
-    console.error('Failed to load student session:', error)
+    console.error('Failed to load expert session:', error)
   } finally {
     loaded.value = true
   }
 }
 
-// "Student" only appears if the fetch finished and no name exists
-const displayName = computed(() => user.value.name || (loaded.value ? 'Student' : ''))
+const displayName = computed(() => user.value.name || (loaded.value ? 'Expert' : ''))
 const email = computed(() => user.value.email || '')
 const avatar = computed(() => user.value.photo || '')
 const initial = computed(() => displayName.value.charAt(0).toUpperCase())

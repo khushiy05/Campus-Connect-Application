@@ -3273,6 +3273,36 @@ def mark_expert_request_read(req_id):
         print("DB ERROR:", e)
         return {"success": False, "error": str(e)}, 500
 
+
+@app.route('/api/expert/me', methods=['GET'])
+@requires_expert
+def expert_me():
+    """Logged-in expert's own name/email/photo for the panel header."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT Name, Email, Photo FROM Expertdb WHERE Email = ?",
+            (session['user_email'],)
+        )
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        if not row:
+            return {"success": False, "error": "Expert not found."}, 404
+        return {
+            "success": True,
+            "data": {
+                "name": row.Name,
+                "email": row.Email,
+                "photo_url": f"{APP_BASE_URL}/static/uploads/experts/{row.Photo}" if row.Photo else None
+            }
+        }, 200
+    except Exception as e:
+        print("DB ERROR:", e)
+        return {"success": False, "error": str(e)}, 500
+
+    
 @app.route('/api/expert/dashboard-counts', methods=['GET'])
 @requires_expert
 def expert_dashboard_counts():
